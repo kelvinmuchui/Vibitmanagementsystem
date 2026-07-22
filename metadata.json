@@ -1,0 +1,6 @@
+{
+  "name": "VBIT School of Coffee & Agribusiness",
+  "description": "Enterprise TVET Management System with Coffee & Agribusiness modules, CBET curriculum, M-Pesa integration, and AI features.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

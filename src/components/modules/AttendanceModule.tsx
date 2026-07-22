@@ -1,0 +1,147 @@
+import React, { useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { ExportButtons } from '../common/ExportButtons';
+import { QrCode, CheckCircle2, AlertTriangle, UserCheck, Camera, ShieldCheck } from 'lucide-react';
+
+export const AttendanceModule: React.FC = () => {
+  const { attendance, markAttendance, students } = useApp();
+  const [scannedPayload, setScannedPayload] = useState('VBIT-STD-101-FAITH-MUTUA-LEVEL6');
+  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || 'std-101');
+  const [unitCode, setUnitCode] = useState('CFT-601');
+  const [unitTitle, setUnitTitle] = useState('Advanced Coffee Processing & Wet Milling');
+
+  const handleScanSimulate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const student = students.find(s => s.id === selectedStudentId);
+    if (!student) return;
+
+    const newRecord = {
+      id: `att-${Date.now()}`,
+      studentId: student.id,
+      studentName: student.fullName,
+      regNo: student.regNo,
+      unitCode,
+      unitTitle,
+      date: new Date().toISOString().slice(0, 10),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'Present' as const,
+      verifiedBy: 'QR Code Scanner' as const
+    };
+
+    markAttendance(newRecord);
+    alert(`QR Scan Verified! Marked ${student.fullName} PRESENT for ${unitCode} at ${newRecord.time}.`);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+        <div>
+          <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
+            <QrCode className="w-4 h-4" />
+            <span>Digital QR Code & Biometric Attendance Portal</span>
+          </div>
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight mt-0.5">
+            Real-Time Roll Call & Scanner Interface
+          </h2>
+        </div>
+
+        <ExportButtons title="VBIT_Attendance_Records" data={attendance} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* QR Code Scanner Terminal Simulation */}
+        <div className="bg-slate-950 text-white rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center space-x-2 text-emerald-400 font-bold text-xs">
+              <Camera className="w-4 h-4" />
+              <span>QR Terminal #01 - Wet Mill Lab</span>
+            </div>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          </div>
+
+          <form onSubmit={handleScanSimulate} className="space-y-3 text-xs">
+            <div>
+              <label className="block text-slate-400 mb-1">Select Student for Scanner</label>
+              <select
+                value={selectedStudentId}
+                onChange={e => setSelectedStudentId(e.target.value)}
+                className="w-full p-2 bg-slate-900 border border-slate-800 rounded-xl text-white font-semibold"
+              >
+                {students.map(s => (
+                  <option key={s.id} value={s.id}>{s.fullName} ({s.regNo})</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-400 mb-1">Unit Code</label>
+              <input
+                type="text"
+                value={unitCode}
+                onChange={e => setUnitCode(e.target.value)}
+                className="w-full p-2 bg-slate-900 border border-slate-800 rounded-xl text-emerald-400 font-mono font-bold"
+              />
+            </div>
+
+            <div className="p-3 bg-slate-900/80 rounded-xl border border-slate-800 space-y-1">
+              <div className="text-[10px] text-slate-500 uppercase font-mono">Simulated QR Payload Data</div>
+              <div className="font-mono text-[11px] text-amber-300 truncate">
+                VBIT-STD-2026-{selectedStudentId.toUpperCase()}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 font-bold rounded-xl shadow-md transition-all flex items-center justify-center space-x-2 text-white"
+            >
+              <QrCode className="w-4 h-4 text-amber-300" />
+              <span>Simulate Instant QR Scan</span>
+            </button>
+          </form>
+        </div>
+
+        {/* Live Attendance Table */}
+        <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Live Attendance Records ({attendance.length})
+            </h3>
+            <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+              98.2% Avg Class Attendance
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-semibold">
+                <tr>
+                  <th className="p-3">Student</th>
+                  <th className="p-3">Unit Code</th>
+                  <th className="p-3">Time</th>
+                  <th className="p-3">Method</th>
+                  <th className="p-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                {attendance.map(a => (
+                  <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">{a.studentName}</td>
+                    <td className="p-3 font-mono font-bold text-emerald-800 dark:text-emerald-400">{a.unitCode}</td>
+                    <td className="p-3 text-slate-500">{a.time} ({a.date})</td>
+                    <td className="p-3 font-semibold text-slate-600 dark:text-slate-400">{a.verifiedBy}</td>
+                    <td className="p-3 text-right">
+                      <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-900">
+                        {a.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
