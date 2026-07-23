@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getActiveStudent } from '../../utils/studentHelper';
 import { ExportButtons } from '../common/ExportButtons';
 import {
   CreditCard,
@@ -11,27 +12,49 @@ import {
   Smartphone,
   ShieldCheck,
   FileText,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 
 export const FinanceMPesaModule: React.FC = () => {
-  const { feeInvoices, transactions, students, triggerMpesaPayment, addInvoice } = useApp();
+  const { feeInvoices, transactions, students, activeRole, activeUser, triggerMpesaPayment, addInvoice } = useApp();
+
+  const isStudent = activeRole === 'Student';
+  const myStudent = getActiveStudent(activeUser, students);
+
+  // Filter items if student role
+  const displayedInvoices = isStudent
+    ? feeInvoices.filter(i => i.studentId === myStudent.id || i.regNo === myStudent.regNo || i.studentName === myStudent.fullName)
+    : feeInvoices;
+
+  const displayedTransactions = isStudent
+    ? transactions.filter(t => t.studentId === myStudent.id || t.accountRef === myStudent.regNo || t.studentName === myStudent.fullName)
+    : transactions;
 
   // M-Pesa Form State
-  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || 'std-102');
-  const [phoneNumber, setPhoneNumber] = useState(students[0]?.phone || '+254 712 990 481');
-  const [amount, setAmount] = useState(17000);
-  const [accountRef, setAccountRef] = useState('VBIT-TUITION-2026');
+  const [selectedStudentId, setSelectedStudentId] = useState(isStudent ? myStudent.id : (students[0]?.id || 'std-102'));
+  const [phoneNumber, setPhoneNumber] = useState(isStudent ? (myStudent.phone || '+254 712 990 481') : (students[0]?.phone || '+254 712 990 481'));
+  const [amount, setAmount] = useState(isStudent ? (myStudent.feeBalance || 17000) : 17000);
+  const [accountRef, setAccountRef] = useState(isStudent ? myStudent.regNo : 'VBIT-TUITION-2026');
   const [isProcessingStk, setIsProcessingStk] = useState(false);
   const [stkMessage, setStkMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isStudent) {
+      setSelectedStudentId(myStudent.id);
+      if (myStudent.phone) setPhoneNumber(myStudent.phone);
+      if (myStudent.feeBalance) setAmount(myStudent.feeBalance);
+      setAccountRef(myStudent.regNo);
+    }
+  }, [isStudent, myStudent]);
 
   // New Invoice State
   const [isNewInvoiceModalOpen, setIsNewInvoiceModalOpen] = useState(false);
   const [invStudentId, setInvStudentId] = useState(students[0]?.id || 'std-101');
   const [invAmount, setInvAmount] = useState(34000);
 
-  const totalCollected = transactions.reduce((acc, t) => acc + t.amount, 0);
-  const totalPending = feeInvoices.reduce((acc, i) => acc + i.balance, 0);
+  const totalCollected = displayedTransactions.reduce((acc, t) => acc + t.amount, 0);
+  const totalPending = displayedInvoices.reduce((acc, i) => acc + i.balance, 0);
 
   const handleMpesaStkPush = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,14 +114,16 @@ export const FinanceMPesaModule: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3">
-          <ExportButtons title="VBIT_Fee_Transactions" data={transactions} />
-          <button
-            onClick={() => setIsNewInvoiceModalOpen(true)}
-            className="flex items-center space-x-2 px-4 py-2 bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-md hover:bg-amber-300 transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Fee Invoice</span>
-          </button>
+          <ExportButtons title="VBIT_Fee_Transactions" data={displayedTransactions} />
+          {!isStudent && (
+            <button
+              onClick={() => setIsNewInvoiceModalOpen(true)}
+              className="flex items-center space-x-2 px-4 py-2 bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-md hover:bg-amber-300 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Fee Invoice</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -106,7 +131,7 @@ export const FinanceMPesaModule: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-xs text-slate-500">Total Collected Revenue</div>
+            <div className="text-xs text-slate-500">{isStudent ? 'My Paid Fees' : 'Total Collected Revenue'}</div>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
               KES {totalCollected.toLocaleString()}
             </div>
@@ -116,7 +141,7 @@ export const FinanceMPesaModule: React.FC = () => {
 
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-xs text-slate-500">Outstanding Fee Balances</div>
+            <div className="text-xs text-slate-500">{isStudent ? 'My Outstanding Fee Balance' : 'Outstanding Fee Balances'}</div>
             <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
               KES {totalPending.toLocaleString()}
             </div>
@@ -140,26 +165,33 @@ export const FinanceMPesaModule: React.FC = () => {
 
           <form onSubmit={handleMpesaStkPush} className="space-y-3 text-xs">
             <div>
-              <label className="block text-slate-400 mb-1">Select Student</label>
-              <select
-                value={selectedStudentId}
-                onChange={e => {
-                  const id = e.target.value;
-                  setSelectedStudentId(id);
-                  const st = students.find(s => s.id === id);
-                  if (st) {
-                    setPhoneNumber(st.phone);
-                    setAmount(st.feeBalance || 15000);
-                  }
-                }}
-                className="w-full p-2 bg-slate-900 border border-slate-800 rounded-xl text-white font-semibold"
-              >
-                {students.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {s.fullName} (Bal: KES {s.feeBalance.toLocaleString()})
-                  </option>
-                ))}
-              </select>
+              <label className="block text-slate-400 mb-1">Student Account</label>
+              {isStudent ? (
+                <div className="p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-amber-300 font-bold flex items-center justify-between">
+                  <span>{myStudent.fullName} ({myStudent.regNo})</span>
+                  <Lock className="w-3.5 h-3.5 text-slate-500" />
+                </div>
+              ) : (
+                <select
+                  value={selectedStudentId}
+                  onChange={e => {
+                    const id = e.target.value;
+                    setSelectedStudentId(id);
+                    const st = students.find(s => s.id === id);
+                    if (st) {
+                      setPhoneNumber(st.phone);
+                      setAmount(st.feeBalance || 15000);
+                    }
+                  }}
+                  className="w-full p-2 bg-slate-900 border border-slate-800 rounded-xl text-white font-semibold"
+                >
+                  {students.map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.fullName} (Bal: KES {s.feeBalance.toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>
@@ -216,7 +248,7 @@ export const FinanceMPesaModule: React.FC = () => {
         {/* Transactions & Invoices Table */}
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Real-Time Payment Transactions ({transactions.length})
+            {isStudent ? 'My Payment History' : 'Real-Time Payment Transactions'} ({displayedTransactions.length})
           </h3>
 
           <div className="overflow-x-auto">
@@ -231,15 +263,23 @@ export const FinanceMPesaModule: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                {transactions.map(t => (
-                  <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                    <td className="p-3 font-mono font-bold text-emerald-800 dark:text-emerald-400">{t.receiptNo}</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">{t.studentName}</td>
-                    <td className="p-3 font-extrabold text-emerald-600">KES {t.amount.toLocaleString()}</td>
-                    <td className="p-3 font-semibold">{t.paymentMethod}</td>
-                    <td className="p-3 text-right text-slate-400">{t.date}</td>
+                {displayedTransactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-slate-400 font-semibold">
+                      No payment transactions recorded for this student yet.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  displayedTransactions.map(t => (
+                    <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td className="p-3 font-mono font-bold text-emerald-800 dark:text-emerald-400">{t.receiptNo}</td>
+                      <td className="p-3 font-bold text-slate-900 dark:text-slate-100">{t.studentName}</td>
+                      <td className="p-3 font-extrabold text-emerald-600">KES {t.amount.toLocaleString()}</td>
+                      <td className="p-3 font-semibold">{t.paymentMethod}</td>
+                      <td className="p-3 text-right text-slate-400">{t.date}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

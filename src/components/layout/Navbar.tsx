@@ -11,7 +11,9 @@ import {
   Sparkles,
   Database,
   LogIn,
-  UserCheck
+  UserCheck,
+  LogOut,
+  Lock
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -26,6 +28,7 @@ export const Navbar: React.FC = () => {
     setDarkMode,
     setAuthModalOpen,
     isLoggedIn,
+    logoutUser,
     dbStatus
   } = useApp();
 
@@ -92,37 +95,45 @@ export const Navbar: React.FC = () => {
         </button>
 
         {/* Role Switcher */}
-        <div className="relative group">
-          <button
-            type="button"
-            className="flex items-center space-x-1.5 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 text-gray-800 dark:text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
-          >
+        {activeRole === 'Student' ? (
+          <div className="flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-[#2E7D32] dark:text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs">
             <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
-            <span className="max-w-[100px] sm:max-w-none truncate">{activeRole}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
-          </button>
-
-          {/* Role Dropdown */}
-          <div className="absolute right-0 top-full mt-1.5 w-60 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-gray-200 dark:border-slate-800 py-1.5 hidden group-hover:block z-50 max-h-80 overflow-y-auto">
-            <div className="px-3 py-1.5 border-b border-gray-100 dark:border-slate-800 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-              Switch Perspective ({allRoles.length} Roles)
-            </div>
-            {allRoles.map((role) => (
-              <button
-                key={role}
-                onClick={() => setActiveRole(role)}
-                className={`w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center justify-between ${
-                  activeRole === role
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#2E7D32] dark:text-emerald-300 font-semibold'
-                    : 'text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
-                }`}
-              >
-                <span>{role}</span>
-                {activeRole === role && <span className="w-1.5 h-1.5 rounded-full bg-[#2E7D32]"></span>}
-              </button>
-            ))}
+            <span>Student Portal</span>
+            <Lock className="w-3 h-3 text-emerald-600 ml-0.5" />
           </div>
-        </div>
+        ) : (
+          <div className="relative group">
+            <button
+              type="button"
+              className="flex items-center space-x-1.5 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 text-gray-800 dark:text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
+              <span className="max-w-[100px] sm:max-w-none truncate">{activeRole}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+            </button>
+
+            {/* Role Dropdown */}
+            <div className="absolute right-0 top-full mt-1.5 w-60 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-gray-200 dark:border-slate-800 py-1.5 hidden group-hover:block z-50 max-h-80 overflow-y-auto">
+              <div className="px-3 py-1.5 border-b border-gray-100 dark:border-slate-800 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                Switch Perspective ({allRoles.length} Roles)
+              </div>
+              {allRoles.map((role) => (
+                <button
+                  key={role}
+                  onClick={() => setActiveRole(role)}
+                  className={`w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center justify-between ${
+                    activeRole === role
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#2E7D32] dark:text-emerald-300 font-semibold'
+                      : 'text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span>{role}</span>
+                  {activeRole === role && <span className="w-1.5 h-1.5 rounded-full bg-[#2E7D32]"></span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* AI Palette Quick Trigger */}
         <button
@@ -160,7 +171,7 @@ export const Navbar: React.FC = () => {
         <button
           onClick={() => setAuthModalOpen(true)}
           className="flex items-center space-x-2 pl-1 hover:opacity-90 transition-opacity text-left"
-          title="User Login & MongoDB Account Settings"
+          title="User Login & Account Settings"
         >
           <div className="text-right hidden md:block">
             <p className="text-xs font-bold text-gray-900 dark:text-slate-100 leading-tight flex items-center space-x-1">
@@ -178,6 +189,16 @@ export const Navbar: React.FC = () => {
           <div className="w-9 h-9 bg-[#2E7D32] rounded-full border-2 border-white dark:border-slate-800 shadow-xs flex items-center justify-center text-white font-bold text-xs shrink-0">
             {activeUser.name ? activeUser.name.split(' ').map(n => n[0]).join('').substring(0, 2) : 'VB'}
           </div>
+        </button>
+
+        {/* Explicit Logout Button */}
+        <button
+          onClick={logoutUser}
+          className="flex items-center space-x-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 dark:text-rose-300 rounded-lg text-xs font-bold transition-all border border-rose-200 dark:border-rose-800 shrink-0 shadow-2xs cursor-pointer"
+          title="Log Out of Account"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Log Out</span>
         </button>
       </div>
     </header>

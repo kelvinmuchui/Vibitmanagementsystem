@@ -32,6 +32,7 @@ export interface User {
   department?: string;
   avatar?: string;
   status: 'Active' | 'Inactive' | 'On Leave';
+  studentRegNo?: string;
 }
 
 export type CBETLevel =

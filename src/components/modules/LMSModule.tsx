@@ -57,6 +57,7 @@ export const LMSModule: React.FC = () => {
   const [asmTotalScore, setAsmTotalScore] = useState(30);
   const [asmDueDate, setAsmDueDate] = useState('2026-08-15');
   const [asmInstructions, setAsmInstructions] = useState('');
+  const [asmTrainerName, setAsmTrainerName] = useState(activeUser?.name || 'Q-Grader Grace Ochieng');
   const [asmQuestions, setAsmQuestions] = useState<AssessmentQuestion[]>([
     {
       id: 'q1',
@@ -139,16 +140,18 @@ export const LMSModule: React.FC = () => {
     e.preventDefault();
     if (!asmTitle) return;
 
+    const targetCourseObj = vbitCourses.find(c => c.title === asmCourse) || selectedCourse;
+
     const newAsm: CourseAssessment = {
       id: `asm-${Date.now()}`,
       courseTitle: asmCourse,
-      unitCode: selectedCourse?.code || 'VBIT-101',
+      unitCode: targetCourseObj?.code || 'VBIT-101',
       title: asmTitle,
       type: asmType,
       totalScore: Number(asmTotalScore),
       dueDate: asmDueDate,
       instructions: asmInstructions || 'Answer all questions according to TVET competency guidelines.',
-      trainerName: activeUser?.name || 'Q-Grader Grace Ochieng',
+      trainerName: asmTrainerName || activeUser?.name || 'Q-Grader Grace Ochieng',
       trainerEmail: activeUser?.email || 'trainer@vbit.ac.ke',
       createdDate: new Date().toISOString().slice(0, 10),
       questions: asmQuestions,
@@ -160,6 +163,7 @@ export const LMSModule: React.FC = () => {
     setAsmTitle('');
     setAsmInstructions('');
     setAsmQuestions([]);
+    alert(`Assessment "${asmTitle}" created successfully by Lecturer ${newAsm.trainerName} for ${asmCourse}!`);
   };
 
   const handleAnswerChange = (qId: string, value: string) => {
@@ -207,29 +211,31 @@ export const LMSModule: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => {
-              setNoteCourse(selectedCourseTitle);
-              setAddNoteModalOpen(true);
-            }}
-            className="px-3.5 py-2 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Upload Teacher Note</span>
-          </button>
+        {activeRole !== 'Student' && (
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => {
+                setNoteCourse(selectedCourseTitle);
+                setAddNoteModalOpen(true);
+              }}
+              className="px-3.5 py-2 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Upload Teacher Note</span>
+            </button>
 
-          <button
-            onClick={() => {
-              setAsmCourse(selectedCourseTitle);
-              setAddAssessmentModalOpen(true);
-            }}
-            className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
-          >
-            <PenTool className="w-4 h-4" />
-            <span>Create Assessment</span>
-          </button>
-        </div>
+            <button
+              onClick={() => {
+                setAsmCourse(selectedCourseTitle);
+                setAddAssessmentModalOpen(true);
+              }}
+              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
+            >
+              <PenTool className="w-4 h-4" />
+              <span>Create Assessment</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Course Selector Bar */}
@@ -462,16 +468,18 @@ export const LMSModule: React.FC = () => {
               </p>
             </div>
 
-            <button
-              onClick={() => {
-                setAsmCourse(selectedCourseTitle);
-                setAddAssessmentModalOpen(true);
-              }}
-              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create New Assessment</span>
-            </button>
+            {activeRole !== 'Student' && (
+              <button
+                onClick={() => {
+                  setAsmCourse(selectedCourseTitle);
+                  setAddAssessmentModalOpen(true);
+                }}
+                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create New Assessment</span>
+              </button>
+            )}
           </div>
 
           {assessmentsForCourse.length > 0 ? (
@@ -483,7 +491,7 @@ export const LMSModule: React.FC = () => {
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-900 text-[10px] font-bold rounded-md">
+                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold rounded-md">
                         {asm.type}
                       </span>
                       <span className="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center space-x-1">
@@ -496,8 +504,15 @@ export const LMSModule: React.FC = () => {
                       {asm.title}
                     </h4>
 
-                    <div className="text-xs text-slate-500">
-                      Total Marks: <b>{asm.totalScore} Marks</b> • Created by {asm.trainerName}
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-bold text-slate-700 dark:text-slate-300">
+                        {asm.totalScore} Total Marks
+                      </span>
+                      <span>•</span>
+                      <span className="flex items-center space-x-1 text-emerald-700 dark:text-emerald-400 font-semibold">
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Lecturer: {asm.trainerName}</span>
+                      </span>
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
@@ -506,8 +521,8 @@ export const LMSModule: React.FC = () => {
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400">
-                      Questions: {asm.questions?.length || 0}
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Questions: {asm.questions?.length || 0} items
                     </span>
 
                     <button
@@ -520,7 +535,7 @@ export const LMSModule: React.FC = () => {
                       className="px-3.5 py-1.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1"
                     >
                       <PenTool className="w-3.5 h-3.5" />
-                      <span>Take / Attempt Assessment</span>
+                      <span>{activeRole === 'Student' ? 'Take / Attempt Assessment' : 'Preview / Test Assessment'}</span>
                     </button>
                   </div>
                 </div>
@@ -530,15 +545,17 @@ export const LMSModule: React.FC = () => {
             <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
               <HelpCircle className="w-10 h-10 mx-auto text-slate-300" />
               <p className="text-xs font-bold">No assessments created for "{selectedCourseTitle}" yet.</p>
-              <button
-                onClick={() => {
-                  setAsmCourse(selectedCourseTitle);
-                  setAddAssessmentModalOpen(true);
-                }}
-                className="px-3.5 py-1.5 bg-amber-500 text-slate-950 font-bold text-xs rounded-xl mt-2"
-              >
-                Create CAT / Quiz
-              </button>
+              {activeRole !== 'Student' && (
+                <button
+                  onClick={() => {
+                    setAsmCourse(selectedCourseTitle);
+                    setAddAssessmentModalOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 bg-amber-500 text-slate-950 font-bold text-xs rounded-xl mt-2"
+                >
+                  Create CAT / Quiz
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -688,11 +705,17 @@ export const LMSModule: React.FC = () => {
                     onChange={e => setAsmCourse(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold"
                   >
-                    {vbitCourses.map(c => (
-                      <option key={c.id} value={c.title}>
-                        {c.title}
-                      </option>
-                    ))}
+                    {vbitCourses.map(c => {
+                      const isMyCourse = c.assignedTeachers.some(t =>
+                        t.toLowerCase().includes((activeUser?.name || '').toLowerCase()) ||
+                        (activeUser?.name || '').toLowerCase().includes(t.toLowerCase())
+                      );
+                      return (
+                        <option key={c.id} value={c.title}>
+                          {isMyCourse ? '★ ' : ''}{c.title} ({c.code}){isMyCourse ? ' (My Course)' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -701,7 +724,7 @@ export const LMSModule: React.FC = () => {
                   <select
                     value={asmType}
                     onChange={e => setAsmType(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold"
                   >
                     <option value="CAT">Continuous Assessment Test (CAT)</option>
                     <option value="Practical Assessment">Practical Assessment</option>
@@ -711,16 +734,30 @@ export const LMSModule: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Assessment Title</label>
-                <input
-                  type="text"
-                  required
-                  value={asmTitle}
-                  onChange={e => setAsmTitle(e.target.value)}
-                  placeholder="e.g. CAT 1: Espresso Extraction & Milk Steaming"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Assessment Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={asmTitle}
+                    onChange={e => setAsmTitle(e.target.value)}
+                    placeholder="e.g. CAT 1: Espresso Extraction & Milk Steaming"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Lecturer / Examiner</label>
+                  <input
+                    type="text"
+                    required
+                    value={asmTrainerName}
+                    onChange={e => setAsmTrainerName(e.target.value)}
+                    placeholder="e.g. Eng. Wanjiru Mwangi"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

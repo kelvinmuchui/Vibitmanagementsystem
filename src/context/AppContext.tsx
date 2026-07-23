@@ -223,6 +223,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveUser(data.user);
         setActiveRoleState(data.user.role as UserRole);
         setIsLoggedIn(true);
+
+        // Auto-ensure student profile exists in student registry
+        if (data.user.role === 'Student') {
+          setStudents(prev => {
+            const exists = prev.some(
+              s => (s.email && s.email.toLowerCase() === data.user.email?.toLowerCase()) ||
+                   (data.user.studentRegNo && s.regNo === data.user.studentRegNo)
+            );
+            if (!exists) {
+              const newStd = {
+                id: `std-${Date.now()}`,
+                regNo: data.user.studentRegNo || `VBIT/CFT/2026/${Math.floor(1000 + Math.random() * 9000)}`,
+                fullName: data.user.name,
+                gender: 'Female',
+                nationalId: '38920194',
+                phone: data.user.phone || '+254 745 612 003',
+                email: data.user.email,
+                dateOfBirth: '2003-05-14',
+                cbetLevel: 'Level 6 (Diploma)' as const,
+                program: 'Diploma in Coffee Technology & Processing',
+                department: data.user.department || 'Coffee Technology & Agronomy',
+                semester: 'Year 1 - Semester 1',
+                status: 'Active' as const,
+                totalFees: 68000,
+                paidFees: 34000,
+                feeBalance: 34000,
+                gpa: 3.8,
+                admissionDate: new Date().toISOString().slice(0, 10)
+              };
+              return [newStd, ...prev];
+            }
+            return prev;
+          });
+        }
+
         setAuthModalOpen(false);
         addAuditLog(`Logged in as ${data.user.name} (${data.user.role})`, 'Auth & Security');
         return { success: true, message: data.message };
@@ -263,6 +298,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveUser(data.user);
         setActiveRoleState(data.user.role as UserRole);
         setIsLoggedIn(true);
+
+        // Auto-create student profile if registering as Student
+        if (data.user.role === 'Student') {
+          setStudents(prev => {
+            const exists = prev.some(
+              s => (s.email && s.email.toLowerCase() === data.user.email?.toLowerCase()) ||
+                   (data.user.studentRegNo && s.regNo === data.user.studentRegNo)
+            );
+            if (!exists) {
+              const newStd = {
+                id: `std-${Date.now()}`,
+                regNo: data.user.studentRegNo || `VBIT/CFT/2026/${Math.floor(1000 + Math.random() * 9000)}`,
+                fullName: data.user.name,
+                gender: 'Female',
+                nationalId: '38920194',
+                phone: data.user.phone || '+254 745 612 003',
+                email: data.user.email,
+                dateOfBirth: '2003-05-14',
+                cbetLevel: 'Level 6 (Diploma)' as const,
+                program: 'Diploma in Coffee Technology & Processing',
+                department: data.user.department || 'Coffee Technology & Agronomy',
+                semester: 'Year 1 - Semester 1',
+                status: 'Active' as const,
+                totalFees: 68000,
+                paidFees: 34000,
+                feeBalance: 34000,
+                gpa: 3.8,
+                admissionDate: new Date().toISOString().slice(0, 10)
+              };
+              return [newStd, ...prev];
+            }
+            return prev;
+          });
+        }
+
         setAuthModalOpen(false);
         addAuditLog(`Registered new account for ${data.user.name} stored in ${data.dbType}`, 'Auth & Security');
         return { success: true, message: data.message };
@@ -367,6 +437,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Sync user with active role
   const setActiveRole = (role: UserRole) => {
+    // Guard: Logged-in students cannot switch role or dashboard
+    if (isLoggedIn && activeUser.role === 'Student' && role !== 'Student') {
+      addAuditLog(`Student ${activeUser.name} attempted role switch to ${role} (Blocked by policy)`, 'Auth & Security');
+      return;
+    }
+
     setActiveRoleState(role);
     const matched = initialUsers.find(u => u.role === role);
     if (matched) {

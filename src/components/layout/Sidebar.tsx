@@ -18,7 +18,9 @@ import {
   Award,
   Calendar,
   CheckCircle2,
-  UserCheck
+  UserCheck,
+  LogOut,
+  Lock
 } from 'lucide-react';
 
 interface NavItem {
@@ -29,7 +31,7 @@ interface NavItem {
 }
 
 export const Sidebar: React.FC = () => {
-  const { activeTab, setActiveTab, activeRole, setActiveRole } = useApp();
+  const { activeTab, setActiveTab, activeRole, setActiveRole, logoutUser } = useApp();
 
   // Role-tailored navigation sets
   const getNavItems = (): NavItem[] => {
@@ -119,17 +121,24 @@ export const Sidebar: React.FC = () => {
           <label className="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider block mb-1">
             Active Role View
           </label>
-          <select
-            value={activeRole}
-            onChange={(e) => setActiveRole(e.target.value as UserRole)}
-            className="w-full text-xs font-bold bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#2E7D32]"
-          >
-            {roleOptions.map(r => (
-              <option key={r} value={r}>
-                {r === 'Trainer / Lecturer' ? 'Lecturer' : r} Dashboard
-              </option>
-            ))}
-          </select>
+          {activeRole === 'Student' ? (
+            <div className="w-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between shadow-2xs">
+              <span className="truncate">Student Account</span>
+              <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" />
+            </div>
+          ) : (
+            <select
+              value={activeRole}
+              onChange={(e) => setActiveRole(e.target.value as UserRole)}
+              className="w-full text-xs font-bold bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#2E7D32]"
+            >
+              {roleOptions.map(r => (
+                <option key={r} value={r}>
+                  {r === 'Trainer / Lecturer' ? 'Lecturer' : r} Dashboard
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -173,8 +182,16 @@ export const Sidebar: React.FC = () => {
         })}
       </nav>
 
-      {/* System Status Footnote */}
-      <div className="p-3 border-t border-gray-100 dark:border-slate-800">
+      {/* System Status Footnote & Log Out */}
+      <div className="p-3 border-t border-gray-100 dark:border-slate-800 space-y-2">
+        <button
+          onClick={logoutUser}
+          className="w-full flex items-center justify-center space-x-2 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 dark:text-rose-300 rounded-xl text-xs font-bold transition-colors border border-rose-200 dark:border-rose-800 shadow-2xs cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Log Out Account</span>
+        </button>
+
         <div className="bg-gray-50 dark:bg-slate-800/50 rounded-lg p-2.5 text-[10px] space-y-1 border border-gray-100 dark:border-slate-800">
           <div className="flex items-center justify-between font-bold text-gray-700 dark:text-slate-300">
             <span>M-PESA LIVE</span>

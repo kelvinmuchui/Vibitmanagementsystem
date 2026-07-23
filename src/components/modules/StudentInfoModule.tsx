@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getActiveStudent } from '../../utils/studentHelper';
 import { Student, CBETLevel } from '../../types';
 import { ExportButtons } from '../common/ExportButtons';
 import {
@@ -16,7 +17,11 @@ import {
 } from 'lucide-react';
 
 export const StudentInfoModule: React.FC = () => {
-  const { students, addStudent, vbitCourses } = useApp();
+  const { students, addStudent, vbitCourses, activeRole, activeUser } = useApp();
+
+  const isStudent = activeRole === 'Student';
+  const myStudent = getActiveStudent(activeUser, students);
+
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStudentForID, setSelectedStudentForID] = useState<Student | null>(null);
@@ -34,7 +39,9 @@ export const StudentInfoModule: React.FC = () => {
   const [newGuardianName, setNewGuardianName] = useState('');
   const [newGuardianPhone, setNewGuardianPhone] = useState('+254 7');
 
-  const filteredStudents = students.filter(s => {
+  const baseStudents = isStudent ? [myStudent] : students;
+
+  const filteredStudents = baseStudents.filter(s => {
     const matchesLevel = selectedLevel === 'All' || s.cbetLevel === selectedLevel;
     const matchesSearch =
       s.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -101,13 +108,15 @@ export const StudentInfoModule: React.FC = () => {
 
         <div className="flex items-center space-x-3">
           <ExportButtons title="VBIT_Students_List" data={filteredStudents} />
-          <button
-            onClick={() => setIsRegisterModalOpen(true)}
-            className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Register Student</span>
-          </button>
+          {!isStudent && (
+            <button
+              onClick={() => setIsRegisterModalOpen(true)}
+              className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Register Student</span>
+            </button>
+          )}
         </div>
       </div>
 

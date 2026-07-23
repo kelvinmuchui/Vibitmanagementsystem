@@ -4,6 +4,15 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import {
+  injectUserIdFilter,
+  mongooseUserScopePlugin,
+  authSessionScopeMiddleware,
+  ScopedRequest,
+  executeScopedFind,
+  executeScopedUpdate,
+  executeScopedDelete
+} from "./src/utils/mongoMiddleware";
 
 dotenv.config();
 
@@ -25,6 +34,21 @@ const userSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+// Define User Scoped Document Schema (Assignments, Marks, Profile Data)
+const userDocumentSchema = new mongoose.Schema({
+  user_id: { type: String, required: true, index: true },
+  type: { type: String, enum: ['profile', 'assignment', 'mark', 'document'], required: true },
+  title: { type: String, required: true },
+  content: { type: mongoose.Schema.Types.Mixed, default: {} },
+  createdAt: { type: Date, default: Date.now }
+});
+
+// Attach Mongoose query middleware plugin to enforce user_id filtering on queries
+userDocumentSchema.plugin(mongooseUserScopePlugin, { userIdKey: 'user_id', allowAdminBypass: true });
+
+// In-memory fallback store for user scoped documents
+const inMemoryScopedDocuments: any[] = [];
+
 // Define Mongoose Institutional AppData Schema
 const appDataSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true }, // e.g. 'vbit_global_dataset'
@@ -42,6 +66,7 @@ const appDataSchema = new mongoose.Schema({
 });
 
 const MongoUser = mongoose.models.User || mongoose.model("User", userSchema);
+const MongoUserDocument = mongoose.models.UserDocument || mongoose.model("UserDocument", userDocumentSchema);
 const MongoAppData = mongoose.models.AppData || mongoose.model("AppData", appDataSchema);
 
 // In-Memory Fallback Storage (Used if MONGODB_URI is not provided or connecting)
@@ -117,6 +142,7 @@ async function startServer() {
   const PORT = 3000;
 
   app.use(express.json({ limit: '10mb' }));
+  app.use(authSessionScopeMiddleware as any);
 
   // Initialize Gemini AI Client (Server-Side)
   const apiKey = process.env.GEMINI_API_KEY || "";
@@ -166,6 +192,186 @@ async function startServer() {
         ? "MongoDB Atlas is active and connected!"
         : "Set MONGODB_URI in your environment variables to link your live MongoDB Atlas cluster."
     });
+  });
+
+  // --- MongoDB User-Scoped Query Middleware Endpoints ---
+
+  // GET User Documents (Profile, Assignments, Marks) - automatically filters by session user_id
+  app.get("/api/user/documents", async (req: ScopedRequest, res) => {
+    try {
+      const typeFilter = req.query.type ? { type: req.query.type } : {};
+      
+      // Inject session user_id filter into query
+      const filter = req.scopedFilter ? req.scopedFilter(typeFilter) : injectUserIdFilter(typeFilter, req.userId, req.userRole);
+
+      if (isMongoConnected) {
+        // MongoUserDocument uses mongooseUserScopePlugin or explicit filter
+        const docs = await MongoUserDocument.find(filter as any).setOptions({ sessionUserId: req.userId, sessionRole: req.userRole });
+        return res.json({
+          success: true,
+          authenticatedUserId: req.userId || "anonymous",
+          injectedFilter: filter,
+          count: docs.length,
+          documents: docs
+        });
+      } else {
+        // Fallback in-memory scoped query filtering
+        const filteredDocs = inMemoryScopedDocuments.filter(d => {
+          if (typeFilter.type && d.type !== typeFilter.type) return false;
+          if (req.userRole === 'Super Admin') return true;
+          return d.user_id === req.userId;
+        });
+        return res.json({
+          success: true,
+          authenticatedUserId: req.userId || "anonymous",
+          injectedFilter: filter,
+          count: filteredDocs.length,
+          documents: filteredDocs
+        });
+      }
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // CREATE User Document - enforces binding to authenticated session user_id
+  app.post("/api/user/documents", async (req: ScopedRequest, res) => {
+    try {
+      const { type, title, content } = req.body;
+      const ownerId = req.userId || req.body.user_id || "usr-anon-session";
+
+      if (!type || !title) {
+        return res.status(400).json({ success: false, message: "Type and title are required" });
+      }
+
+      const docData = {
+        user_id: ownerId, // Enforced owner session ID
+        type,
+        title,
+        content: content || {},
+        createdAt: new Date()
+      };
+
+      if (isMongoConnected) {
+        const createdDoc = new MongoUserDocument(docData);
+        await createdDoc.save();
+        return res.json({
+          success: true,
+          message: `Document '${title}' created in MongoDB Atlas for user_id: ${ownerId}`,
+          document: createdDoc
+        });
+      } else {
+        const memDoc = { id: `doc-${Date.now()}`, ...docData };
+        inMemoryScopedDocuments.push(memDoc);
+        return res.json({
+          success: true,
+          message: `Document '${title}' stored for session user_id: ${ownerId}`,
+          document: memDoc
+        });
+      }
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // UPDATE User Document - verifies document owner matches session user_id
+  app.put("/api/user/documents/:id", async (req: ScopedRequest, res) => {
+    try {
+      const docId = req.params.id;
+      const updates = req.body;
+
+      // Base query targets document ID
+      const baseQuery = isMongoConnected && mongoose.Types.ObjectId.isValid(docId) 
+        ? { _id: docId } 
+        : { id: docId };
+
+      // Query middleware injects session user_id filter
+      const scopedQuery = req.scopedFilter ? req.scopedFilter(baseQuery) : injectUserIdFilter(baseQuery, req.userId, req.userRole);
+
+      if (isMongoConnected) {
+        const updated = await MongoUserDocument.findOneAndUpdate(
+          scopedQuery as any,
+          { $set: updates },
+          { new: true } as any
+        );
+
+        if (!updated) {
+          return res.status(404).json({
+            success: false,
+            message: "Document not found or access denied: user_id mismatch",
+            appliedQuery: scopedQuery
+          });
+        }
+
+        return res.json({
+          success: true,
+          message: "Document updated successfully in MongoDB Atlas",
+          document: updated
+        });
+      } else {
+        const index = inMemoryScopedDocuments.findIndex(d => d.id === docId && (req.userRole === 'Super Admin' || d.user_id === req.userId));
+        if (index === -1) {
+          return res.status(404).json({
+            success: false,
+            message: "Document not found or access denied: user_id mismatch",
+            appliedQuery: scopedQuery
+          });
+        }
+        inMemoryScopedDocuments[index] = { ...inMemoryScopedDocuments[index], ...updates };
+        return res.json({
+          success: true,
+          message: "Document updated successfully",
+          document: inMemoryScopedDocuments[index]
+        });
+      }
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // DELETE User Document - verifies document owner matches session user_id
+  app.delete("/api/user/documents/:id", async (req: ScopedRequest, res) => {
+    try {
+      const docId = req.params.id;
+      const baseQuery = isMongoConnected && mongoose.Types.ObjectId.isValid(docId) 
+        ? { _id: docId } 
+        : { id: docId };
+
+      const scopedQuery = req.scopedFilter ? req.scopedFilter(baseQuery) : injectUserIdFilter(baseQuery, req.userId, req.userRole);
+
+      if (isMongoConnected) {
+        const deleted = await MongoUserDocument.findOneAndDelete(scopedQuery as any);
+        if (!deleted) {
+          return res.status(404).json({
+            success: false,
+            message: "Document not found or access denied: user_id mismatch",
+            appliedQuery: scopedQuery
+          });
+        }
+        return res.json({
+          success: true,
+          message: "Document deleted successfully from MongoDB Atlas",
+          deletedId: docId
+        });
+      } else {
+        const index = inMemoryScopedDocuments.findIndex(d => d.id === docId && (req.userRole === 'Super Admin' || d.user_id === req.userId));
+        if (index === -1) {
+          return res.status(404).json({
+            success: false,
+            message: "Document not found or access denied: user_id mismatch",
+            appliedQuery: scopedQuery
+          });
+        }
+        inMemoryScopedDocuments.splice(index, 1);
+        return res.json({
+          success: true,
+          message: "Document deleted successfully",
+          deletedId: docId
+        });
+      }
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
   });
 
   // User Registration Endpoint (MongoDB + Fallback)

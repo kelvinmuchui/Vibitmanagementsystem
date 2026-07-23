@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getActiveStudent } from '../../utils/studentHelper';
 import { StatsCard } from '../common/StatsCard';
 import {
   GraduationCap,
@@ -14,24 +15,16 @@ import {
   Download,
   PhoneCall,
   Sparkles,
-  FileText
+  FileText,
+  LogOut
 } from 'lucide-react';
 
 export const StudentDashboard: React.FC = () => {
-  const { students, feeInvoices, triggerMpesaPayment, setActiveTab } = useApp();
+  const { students, activeUser, logoutUser, feeInvoices, triggerMpesaPayment, setActiveTab } = useApp();
 
-  const student = students[0] || {
-    fullName: 'Sarah Ouma',
-    regNo: 'VBIT/DCP/2025/082',
-    program: 'Diploma in Coffee Technology & Processing',
-    cbetLevel: 'Level 6 (Diploma)',
-    feeBalance: 14500,
-    paidFees: 45500,
-    totalFees: 60000,
-    gpa: 3.84
-  };
+  const student = getActiveStudent(activeUser, students);
 
-  const [phone, setPhone] = useState('0722000000');
+  const [phone, setPhone] = useState(student.phone || '0722000000');
   const [payAmount, setPayAmount] = useState('5000');
   const [payStatus, setPayStatus] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
@@ -76,17 +69,28 @@ export const StudentDashboard: React.FC = () => {
           </p>
         </div>
 
-        {/* Digital ID Preview Card */}
-        <div className="p-4 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-xs space-y-2 shrink-0">
-          <div className="flex items-center justify-between border-b border-white/20 pb-1.5 font-bold">
-            <span>VBIT DIGITAL STUDENT ID</span>
-            <QrCode className="w-4 h-4 text-amber-300" />
+        {/* Digital ID Preview Card & Logout */}
+        <div className="flex flex-col sm:flex-row items-center gap-3">
+          <div className="p-4 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-xs space-y-2 shrink-0">
+            <div className="flex items-center justify-between border-b border-white/20 pb-1.5 font-bold">
+              <span>VBIT DIGITAL STUDENT ID</span>
+              <QrCode className="w-4 h-4 text-amber-300" />
+            </div>
+            <div className="space-y-0.5 text-[11px]">
+              <div className="font-bold text-white">{student.fullName}</div>
+              <div className="text-amber-300 font-mono">{student.regNo}</div>
+              <div className="text-slate-300">{student.cbetLevel}</div>
+            </div>
           </div>
-          <div className="space-y-0.5 text-[11px]">
-            <div className="font-bold text-white">{student.fullName}</div>
-            <div className="text-amber-300 font-mono">{student.regNo}</div>
-            <div className="text-slate-300">{student.cbetLevel}</div>
-          </div>
+
+          <button
+            onClick={logoutUser}
+            className="flex items-center space-x-2 px-4 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-lg transition-all shrink-0 cursor-pointer"
+            title="Log Out of Account"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Log Out</span>
+          </button>
         </div>
       </div>
 

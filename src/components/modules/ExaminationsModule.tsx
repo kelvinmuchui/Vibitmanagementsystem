@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getActiveStudent } from '../../utils/studentHelper';
 import { ExamResult } from '../../types';
 import { ExportButtons } from '../common/ExportButtons';
 import {
@@ -10,13 +11,28 @@ import {
   CheckCircle2,
   Award,
   ShieldCheck,
-  FileText
+  FileText,
+  Lock
 } from 'lucide-react';
 
 export const ExaminationsModule: React.FC = () => {
-  const { examResults, addExamResult, students } = useApp();
-  const [selectedTranscriptStudent, setSelectedTranscriptStudent] = useState<string | null>(null);
+  const { examResults, addExamResult, students, activeRole, activeUser } = useApp();
+
+  const isStudent = activeRole === 'Student';
+  const myStudent = getActiveStudent(activeUser, students);
+
+  const displayedExamResults = isStudent
+    ? examResults.filter(r => r.studentId === myStudent.id || r.regNo === myStudent.regNo || r.studentName === myStudent.fullName)
+    : examResults;
+
+  const [selectedTranscriptStudent, setSelectedTranscriptStudent] = useState<string | null>(isStudent ? myStudent.id : null);
   const [isAddMarkModalOpen, setIsAddMarkModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (isStudent) {
+      setSelectedTranscriptStudent(myStudent.id);
+    }
+  }, [isStudent, myStudent]);
 
   // Mark Entry Form
   const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || 'std-101');
@@ -72,14 +88,16 @@ export const ExaminationsModule: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3">
-          <ExportButtons title="VBIT_Exam_Results" data={examResults} />
-          <button
-            onClick={() => setIsAddMarkModalOpen(true)}
-            className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Enter Assessment Marks</span>
-          </button>
+          <ExportButtons title="VBIT_Exam_Results" data={displayedExamResults} />
+          {!isStudent && (
+            <button
+              onClick={() => setIsAddMarkModalOpen(true)}
+              className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Enter Assessment Marks</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -87,7 +105,7 @@ export const ExaminationsModule: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-            Occupational Standards Evaluation Grid
+            {isStudent ? 'My Assessment Marks Grid' : 'Occupational Standards Evaluation Grid'}
           </h3>
           <span className="text-[11px] text-slate-400">CAT (30%) + Practical Lab (40%) + Main Exam (30%)</span>
         </div>
@@ -107,39 +125,47 @@ export const ExaminationsModule: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-              {examResults.map(res => (
-                <tr key={res.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                  <td className="p-3.5">
-                    <div className="font-bold text-slate-900 dark:text-slate-100">{res.studentName}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">{res.regNo}</div>
-                  </td>
-                  <td className="p-3.5">
-                    <div className="font-mono font-bold text-emerald-800 dark:text-emerald-400">{res.unitCode}</div>
-                    <div className="text-[10px] text-slate-400">{res.unitTitle}</div>
-                  </td>
-                  <td className="p-3.5 font-bold">{res.catScore}</td>
-                  <td className="p-3.5 font-bold text-amber-700 dark:text-amber-400">{res.practicalScore}</td>
-                  <td className="p-3.5 font-bold">{res.finalExamScore}</td>
-                  <td className="p-3.5 font-black text-sm">{res.totalScore}</td>
-                  <td className="p-3.5">
-                    <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full ${
-                      res.cbetGrade.includes('Competent')
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-rose-100 text-rose-900'
-                    }`}>
-                      {res.cbetGrade}
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    <button
-                      onClick={() => setSelectedTranscriptStudent(res.studentId)}
-                      className="px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
-                    >
-                      Print Transcript
-                    </button>
+              {displayedExamResults.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-400 font-semibold">
+                    No assessment records found for this student yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                displayedExamResults.map(res => (
+                  <tr key={res.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                    <td className="p-3.5">
+                      <div className="font-bold text-slate-900 dark:text-slate-100">{res.studentName}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">{res.regNo}</div>
+                    </td>
+                    <td className="p-3.5">
+                      <div className="font-mono font-bold text-emerald-800 dark:text-emerald-400">{res.unitCode}</div>
+                      <div className="text-[10px] text-slate-400">{res.unitTitle}</div>
+                    </td>
+                    <td className="p-3.5 font-bold">{res.catScore}</td>
+                    <td className="p-3.5 font-bold text-amber-700 dark:text-amber-400">{res.practicalScore}</td>
+                    <td className="p-3.5 font-bold">{res.finalExamScore}</td>
+                    <td className="p-3.5 font-black text-sm">{res.totalScore}</td>
+                    <td className="p-3.5">
+                      <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full ${
+                        res.cbetGrade.includes('Competent')
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : 'bg-rose-100 text-rose-900'
+                      }`}>
+                        {res.cbetGrade}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <button
+                        onClick={() => setSelectedTranscriptStudent(res.studentId)}
+                        className="px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
+                      >
+                        Print Transcript
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
