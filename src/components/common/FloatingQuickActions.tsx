@@ -91,9 +91,9 @@ export const FloatingQuickActions: React.FC = () => {
                     act.action();
                     setIsOpen(false);
                   }}
-                  className="flex items-center space-x-2 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-gray-800 dark:text-slate-100 px-3.5 py-2 rounded-full shadow-lg border border-gray-200 dark:border-slate-800 text-xs font-bold transition-all transform hover:scale-105"
+                  className="flex items-center space-x-2 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-slate-800 text-gray-800 dark:text-slate-100 px-3.5 py-2 rounded-full shadow-lg border border-gray-200 dark:border-slate-800 text-xs font-bold transition-all transform hover:scale-105"
                 >
-                  <Icon className="w-4 h-4 text-[#2E7D32]" />
+                  <Icon className="w-4 h-4 text-[#4A2C11] dark:text-amber-400" />
                   <span>{act.label}</span>
                 </button>
               );
@@ -104,7 +104,7 @@ export const FloatingQuickActions: React.FC = () => {
         {/* Speed dial trigger button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="w-12 h-12 rounded-full bg-[#2E7D32] hover:bg-emerald-700 text-white shadow-xl flex items-center justify-center transition-transform transform active:scale-95 focus:outline-none"
+          className="w-12 h-12 rounded-full bg-[#4A2C11] hover:bg-[#5D3A1A] text-white shadow-xl flex items-center justify-center transition-transform transform active:scale-95 focus:outline-none"
           title="Role Quick Speed Dial"
         >
           {isOpen ? <X className="w-6 h-6" /> : <Zap className="w-6 h-6 text-amber-300" />}
@@ -122,7 +122,7 @@ export const FloatingQuickActions: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center space-x-2 text-[#2E7D32]">
+            <div className="flex items-center space-x-2 text-[#4A2C11] dark:text-amber-400">
               <CreditCard className="w-5 h-5" />
               <h3 className="font-bold text-base text-gray-900 dark:text-slate-100">
                 M-Pesa STK Push Terminal
@@ -147,21 +147,21 @@ export const FloatingQuickActions: React.FC = () => {
                   type="number"
                   value={mpesaAmount}
                   onChange={e => setMpesaAmount(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 font-bold text-[#2E7D32]"
+                  className="w-full mt-1 px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 font-bold text-[#4A2C11] dark:text-amber-400"
                   required
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
+                className="w-full py-2.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
               >
                 Send STK Push
               </button>
             </form>
 
             {mpesaStatus && (
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-[#2E7D32] dark:text-emerald-300 rounded-lg">
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-bold text-[#4A2C11] dark:text-amber-300 rounded-lg">
                 {mpesaStatus}
               </div>
             )}

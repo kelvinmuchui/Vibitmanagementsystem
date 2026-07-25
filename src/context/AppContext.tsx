@@ -424,11 +424,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addAuditLog(`Teacher ${assessment.trainerName} created ${assessment.type} for ${assessment.courseTitle}: "${assessment.title}"`, 'LMS & Examinations');
   };
 
-  // Assign Student One Course
+  // Assign Student Course
   const assignStudentCourse = (studentId: string, courseTitle: string) => {
     setStudents(prev => prev.map(s => {
       if (s.id === studentId) {
-        return { ...s, program: courseTitle };
+        const currentAssigned = s.assignedCourses || [];
+        const updatedAssigned = currentAssigned.includes(courseTitle)
+          ? currentAssigned
+          : [...currentAssigned, courseTitle];
+        return { ...s, assignedCourses: updatedAssigned };
       }
       return s;
     }));

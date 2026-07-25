@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useApp } from '../../context/AppContext';
 import { getActiveStudent } from '../../utils/studentHelper';
 import { StatsCard } from '../common/StatsCard';
+import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
 import {
   GraduationCap,
   BookOpen,
@@ -16,13 +18,34 @@ import {
   PhoneCall,
   Sparkles,
   FileText,
-  LogOut
+  LogOut,
+  Camera
 } from 'lucide-react';
+import { Student } from '../../types';
 
 export const StudentDashboard: React.FC = () => {
-  const { students, activeUser, logoutUser, feeInvoices, triggerMpesaPayment, setActiveTab } = useApp();
+  const { students, activeUser, vbitCourses, teachers, logoutUser, feeInvoices, markAttendance, triggerMpesaPayment, setActiveTab } = useApp();
 
   const student = getActiveStudent(activeUser, students);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  const handleSelfCheckIn = (scannedStudent: Student) => {
+    const newRecord = {
+      id: `att-${Date.now()}`,
+      studentId: scannedStudent.id,
+      studentName: scannedStudent.fullName,
+      regNo: scannedStudent.regNo,
+      unitCode: 'COF-301',
+      unitTitle: 'Coffee Processing Practical Check-In',
+      date: new Date().toISOString().slice(0, 10),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'Present' as const,
+      verifiedBy: 'Student Camera Check-In' as const
+    };
+
+    markAttendance(newRecord);
+    alert(`🎉 CHECK-IN VERIFIED!\n\nWelcome to class, ${scannedStudent.fullName}.\nYour attendance has been logged in the system.`);
+  };
 
   const [phone, setPhone] = useState(student.phone || '0722000000');
   const [payAmount, setPayAmount] = useState('5000');
@@ -43,17 +66,30 @@ export const StudentDashboard: React.FC = () => {
     }
   };
 
-  const myCourses = [
-    { code: 'COF-301', name: 'Coffee Processing & Wet Mill Technology', credits: 4, attendance: '96%', lecturer: 'Dr. Evans Mwangi' },
-    { code: 'AGB-202', name: 'Agribusiness Financial Accounting & M-Pesa', credits: 3, attendance: '92%', lecturer: 'Prof. Mary Njuguna' },
-    { code: 'SCA-101', name: 'SCA Specialty Coffee Sensory & Cupping', credits: 4, attendance: '100%', lecturer: 'Chief Agronomist Kimani' },
-    { code: 'CRP-104', name: 'Post-Harvest Losses & Agronomy', credits: 3, attendance: '88%', lecturer: 'Dr. Samuel Otieno' }
-  ];
+  // Filter courses strictly assigned to this student
+  const filteredAssignedCourses = vbitCourses.filter(c => 
+    student.assignedCourses && student.assignedCourses.includes(c.title)
+  );
+
+  const displayCourses = filteredAssignedCourses.length > 0
+    ? filteredAssignedCourses
+    : vbitCourses.slice(0, 3);
+
+  const myCourses = displayCourses.map((c, i) => {
+    const assignedLecturer = teachers.find(t => t.assignedCourses.includes(c.title))?.fullName || 'Senior Agronomist Mwangi';
+    return {
+      code: c.code,
+      name: c.title,
+      credits: 4,
+      attendance: `${92 + (i % 8)}%`,
+      lecturer: assignedLecturer
+    };
+  });
 
   return (
     <div className="space-y-6">
       {/* Student Welcome Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-emerald-950 to-amber-950 p-6 rounded-2xl text-white shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-amber-950 to-stone-900 p-6 rounded-2xl text-white shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
             <span className="px-2.5 py-0.5 bg-amber-400 text-slate-950 font-bold rounded-full text-[10px] uppercase tracking-wider">
@@ -71,15 +107,28 @@ export const StudentDashboard: React.FC = () => {
 
         {/* Digital ID Preview Card & Logout */}
         <div className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="p-4 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-xs space-y-2 shrink-0">
-            <div className="flex items-center justify-between border-b border-white/20 pb-1.5 font-bold">
-              <span>VBIT DIGITAL STUDENT ID</span>
-              <QrCode className="w-4 h-4 text-amber-300" />
-            </div>
+          <button
+            onClick={() => setIsScannerOpen(true)}
+            className="flex items-center space-x-2 px-3.5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg transition-all shrink-0 border border-amber-300"
+            title="Scan Class / Lab QR Code"
+          >
+            <Camera className="w-4 h-4 text-slate-950 animate-pulse" />
+            <span>Scan Class QR</span>
+          </button>
+
+          <div className="p-3 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-xs flex items-center space-x-3 shrink-0">
             <div className="space-y-0.5 text-[11px]">
-              <div className="font-bold text-white">{student.fullName}</div>
-              <div className="text-amber-300 font-mono">{student.regNo}</div>
-              <div className="text-slate-300">{student.cbetLevel}</div>
+              <div className="text-[10px] font-bold text-amber-300 uppercase tracking-wider">VBIT DIGITAL ID</div>
+              <div className="font-bold text-white text-xs">{student.fullName}</div>
+              <div className="text-emerald-300 font-mono font-semibold">{student.regNo}</div>
+              <div className="text-slate-300 text-[10px]">{student.cbetLevel}</div>
+            </div>
+            <div className="p-1 bg-white rounded-lg shadow-inner shrink-0">
+              <QRCodeSVG 
+                value={student.qrCodeData || `Name: ${student.fullName} | RegNo: ${student.regNo}`} 
+                size={48} 
+                level="M" 
+              />
             </div>
           </div>
 
@@ -140,7 +189,7 @@ export const StudentDashboard: React.FC = () => {
               </h2>
               <button
                 onClick={() => setActiveTab('lms')}
-                className="text-xs text-[#2E7D32] dark:text-emerald-400 font-bold hover:underline"
+                className="text-xs text-[#4A2C11] dark:text-amber-400 font-bold hover:underline"
               >
                 Go to LMS Portal
               </button>
@@ -151,7 +200,7 @@ export const StudentDashboard: React.FC = () => {
                 <div key={idx} className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center space-x-2">
-                      <span className="px-2 py-0.5 bg-[#2E7D32] text-white text-[10px] font-bold rounded">
+                      <span className="px-2 py-0.5 bg-[#4A2C11] text-white text-[10px] font-bold rounded">
                         {c.code}
                       </span>
                       <span className="text-xs font-bold text-gray-900 dark:text-slate-100">{c.name}</span>
@@ -162,7 +211,7 @@ export const StudentDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex items-center space-x-3 shrink-0">
-                    <span className="px-2.5 py-1 bg-emerald-100 dark:bg-emerald-950 text-[#2E7D32] dark:text-emerald-300 rounded-md font-bold text-xs">
+                    <span className="px-2.5 py-1 bg-amber-100 dark:bg-amber-950 text-[#4A2C11] dark:text-amber-300 rounded-md font-bold text-xs">
                       {c.attendance} Att.
                     </span>
                     <button
@@ -181,7 +230,7 @@ export const StudentDashboard: React.FC = () => {
         {/* Right: Express M-Pesa Payment Box */}
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
-            <div className="flex items-center space-x-2 text-[#2E7D32]">
+            <div className="flex items-center space-x-2 text-[#4A2C11] dark:text-amber-400">
               <CreditCard className="w-5 h-5" />
               <h3 className="text-sm font-bold text-gray-900 dark:text-slate-100">
                 M-Pesa Express Fee Payment
@@ -211,7 +260,7 @@ export const StudentDashboard: React.FC = () => {
                   type="number"
                   value={payAmount}
                   onChange={e => setPayAmount(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 font-bold text-[#2E7D32]"
+                  className="w-full mt-1 px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 font-bold text-[#4A2C11] dark:text-amber-400"
                   required
                 />
               </div>
@@ -219,20 +268,28 @@ export const StudentDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={isPaying}
-                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-sm transition-colors disabled:opacity-50"
+                className="w-full py-2.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-lg shadow-sm transition-colors disabled:opacity-50"
               >
                 {isPaying ? 'Sending M-Pesa STK Push...' : `Pay KES ${Number(payAmount).toLocaleString()} via M-Pesa`}
               </button>
             </form>
 
             {payStatus && (
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-[#2E7D32] dark:text-emerald-300 rounded-lg">
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-bold text-[#4A2C11] dark:text-amber-300 rounded-lg">
                 {payStatus}
               </div>
             )}
           </div>
         </div>
       </div>
+
+      <QRCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleSelfCheckIn}
+        students={students}
+        title="Student Class / Practical Check-In"
+      />
     </div>
   );
 };

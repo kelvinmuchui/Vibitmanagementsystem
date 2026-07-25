@@ -509,7 +509,7 @@ export const LMSModule: React.FC = () => {
                         {asm.totalScore} Total Marks
                       </span>
                       <span>•</span>
-                      <span className="flex items-center space-x-1 text-emerald-700 dark:text-emerald-400 font-semibold">
+                      <span className="flex items-center space-x-1 text-amber-900 dark:text-amber-300 font-semibold">
                         <UserCheck className="w-3.5 h-3.5" />
                         <span>Lecturer: {asm.trainerName}</span>
                       </span>
@@ -532,7 +532,7 @@ export const LMSModule: React.FC = () => {
                         setAsmSubmitted(false);
                         setCalculatedScore(null);
                       }}
-                      className="px-3.5 py-1.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1"
+                      className="px-3.5 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1"
                     >
                       <PenTool className="w-3.5 h-3.5" />
                       <span>{activeRole === 'Student' ? 'Take / Attempt Assessment' : 'Preview / Test Assessment'}</span>

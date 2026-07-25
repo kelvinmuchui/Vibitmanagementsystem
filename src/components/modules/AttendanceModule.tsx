@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { getActiveStudent } from '../../utils/studentHelper';
 import { ExportButtons } from '../common/ExportButtons';
+import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
 import { QrCode, CheckCircle2, AlertTriangle, UserCheck, Camera, ShieldCheck, Lock } from 'lucide-react';
+import { Student } from '../../types';
 
 export const AttendanceModule: React.FC = () => {
   const { attendance, markAttendance, students, activeRole, activeUser } = useApp();
@@ -14,10 +16,28 @@ export const AttendanceModule: React.FC = () => {
     ? attendance.filter(a => a.studentId === myStudent.id || a.regNo === myStudent.regNo || a.studentName === myStudent.fullName)
     : attendance;
 
-  const [scannedPayload, setScannedPayload] = useState('VBIT-STD-101-FAITH-MUTUA-LEVEL6');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || 'std-101');
   const [unitCode, setUnitCode] = useState('CFT-601');
   const [unitTitle, setUnitTitle] = useState('Advanced Coffee Processing & Wet Milling');
+
+  const handleCameraScanSuccess = (student: Student, rawText: string) => {
+    const newRecord = {
+      id: `att-${Date.now()}`,
+      studentId: student.id,
+      studentName: student.fullName,
+      regNo: student.regNo,
+      unitCode,
+      unitTitle,
+      date: new Date().toISOString().slice(0, 10),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'Present' as const,
+      verifiedBy: 'Camera Live QR Scanner' as const
+    };
+
+    markAttendance(newRecord);
+    alert(`🎉 SCAN SUCCESSFUL!\n\nStudent: ${student.fullName}\nReg No: ${student.regNo}\nCourse/Unit: ${unitCode}\nTime: ${newRecord.time}\n\nStatus: Marked PRESENT in database!`);
+  };
 
   const handleScanSimulate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +54,7 @@ export const AttendanceModule: React.FC = () => {
       date: new Date().toISOString().slice(0, 10),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'Present' as const,
-      verifiedBy: 'QR Code Scanner' as const
+      verifiedBy: 'QR Code Terminal' as const
     };
 
     markAttendance(newRecord);
@@ -90,15 +110,40 @@ export const AttendanceModule: React.FC = () => {
           <div className="bg-slate-950 text-white rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center space-x-2 text-emerald-400 font-bold text-xs">
-                <Camera className="w-4 h-4" />
+                <Camera className="w-4 h-4 text-amber-400" />
                 <span>QR Terminal #01 - Wet Mill Lab</span>
               </div>
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             </div>
 
+            {/* Primary Live Camera Scan Button */}
+            <div className="p-4 bg-amber-950/40 border border-amber-800/60 rounded-2xl space-y-3">
+              <div className="flex items-center space-x-2 text-amber-300 font-bold text-xs uppercase tracking-wider">
+                <Camera className="w-4 h-4" />
+                <span>Hardware / Phone Camera Scanner</span>
+              </div>
+              <p className="text-[11px] text-amber-100/80 leading-relaxed">
+                Scan physical or digital student ID cards using your device camera for instant verification & check-in.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsScannerOpen(true)}
+                className="w-full py-3 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-extrabold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center space-x-2 border border-amber-400/30"
+              >
+                <Camera className="w-4 h-4 text-white animate-pulse" />
+                <span>Open Live Camera QR Scanner</span>
+              </button>
+            </div>
+
+            <div className="relative flex py-1 items-center">
+              <div className="flex-grow border-t border-slate-800"></div>
+              <span className="flex-shrink mx-2 text-[10px] text-slate-500 font-bold uppercase">Or Manual / Dropdown</span>
+              <div className="flex-grow border-t border-slate-800"></div>
+            </div>
+
             <form onSubmit={handleScanSimulate} className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Select Student for Scanner</label>
+                <label className="block text-slate-400 mb-1">Select Student for Testing</label>
                 <select
                   value={selectedStudentId}
                   onChange={e => setSelectedStudentId(e.target.value)}
@@ -120,19 +165,12 @@ export const AttendanceModule: React.FC = () => {
                 />
               </div>
 
-              <div className="p-3 bg-slate-900/80 rounded-xl border border-slate-800 space-y-1">
-                <div className="text-[10px] text-slate-500 uppercase font-mono">Simulated QR Payload Data</div>
-                <div className="font-mono text-[11px] text-amber-300 truncate">
-                  VBIT-STD-2026-{selectedStudentId.toUpperCase()}
-                </div>
-              </div>
-
               <button
                 type="submit"
-                className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 font-bold rounded-xl shadow-md transition-all flex items-center justify-center space-x-2 text-white"
+                className="w-full py-2 bg-slate-800 hover:bg-slate-700 font-bold rounded-xl transition-all flex items-center justify-center space-x-2 text-slate-300 text-xs"
               >
-                <QrCode className="w-4 h-4 text-amber-300" />
-                <span>Simulate Instant QR Scan</span>
+                <QrCode className="w-3.5 h-3.5 text-amber-300" />
+                <span>Simulate Dropdown Check-In</span>
               </button>
             </form>
           </div>
@@ -187,6 +225,14 @@ export const AttendanceModule: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <QRCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleCameraScanSuccess}
+        students={students}
+        title="Classroom Attendance Camera QR Scanner"
+      />
     </div>
   );
 };

@@ -65,6 +65,7 @@ export interface Student {
   medicalConditions: string;
   admissionDate: string;
   qrCodeData: string;
+  assignedCourses?: string[];
 }
 
 export interface AdmissionApplication {

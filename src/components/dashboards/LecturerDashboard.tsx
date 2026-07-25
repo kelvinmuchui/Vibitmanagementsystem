@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatsCard } from '../common/StatsCard';
+import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
 import {
   BookOpen,
   Users,
@@ -14,8 +15,10 @@ import {
   CheckCircle2,
   Sparkles,
   Send,
-  Upload
+  Upload,
+  Camera
 } from 'lucide-react';
+import { Student } from '../../types';
 
 export const LecturerDashboard: React.FC = () => {
   const { students, attendance, markAttendance, setActiveTab, addAuditLog } = useApp();
@@ -24,6 +27,25 @@ export const LecturerDashboard: React.FC = () => {
   const [selectedStudentForGrade, setSelectedStudentForGrade] = useState<string | null>(null);
   const [gradeInput, setGradeInput] = useState('85');
   const [gradeSuccess, setGradeSuccess] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  const handleCameraScanSuccess = (student: Student) => {
+    const newRecord = {
+      id: `att-${Date.now()}`,
+      studentId: student.id,
+      studentName: student.fullName,
+      regNo: student.regNo,
+      unitCode: activeUnit,
+      unitTitle: 'Live Class Roll Call',
+      date: new Date().toISOString().slice(0, 10),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'Present' as const,
+      verifiedBy: 'Lecturer Camera Scanner' as const
+    };
+
+    markAttendance(newRecord);
+    alert(`✅ CLASS ROLL CALL SUCCESSFUL!\n\nStudent: ${student.fullName}\nReg No: ${student.regNo}\nUnit: ${activeUnit}\nTime: ${newRecord.time}\n\nStatus: Marked PRESENT in class roll call.`);
+  };
 
   const [todayClasses] = useState([
     { code: 'COF-301', name: 'Coffee Processing & Wet Mill Tech', time: '09:00 AM - 11:30 AM', venue: 'Wet Mill Processing Lab', studentsCount: 42, type: 'Practical Lab' },
@@ -47,13 +69,13 @@ export const LecturerDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* LMS Lecturer Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-6 rounded-2xl text-white shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-amber-950 to-stone-900 p-6 rounded-2xl text-white shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
-            <span className="px-2.5 py-0.5 bg-emerald-500 text-white font-bold rounded-full text-[10px] uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 bg-amber-500 text-white font-bold rounded-full text-[10px] uppercase tracking-wider">
               LMS Trainer Portal
             </span>
-            <span className="text-xs text-emerald-200">Senior Lecturer: Dr. Evans Mwangi</span>
+            <span className="text-xs text-amber-200">Senior Lecturer: Dr. Evans Mwangi</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Academic & Practicals Learning Management System
@@ -65,8 +87,15 @@ export const LecturerDashboard: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
+            onClick={() => setIsScannerOpen(true)}
+            className="flex items-center space-x-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-lg shadow-md transition-colors border border-amber-300"
+          >
+            <Camera className="w-4 h-4 text-slate-950 animate-pulse" />
+            <span>Scan Class Roll Call</span>
+          </button>
+          <button
             onClick={() => setActiveTab('attendance')}
-            className="flex items-center space-x-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
+            className="flex items-center space-x-2 px-4 py-2 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>Biometric Attendance</span>
@@ -75,7 +104,7 @@ export const LecturerDashboard: React.FC = () => {
             onClick={() => setActiveTab('lms')}
             className="flex items-center space-x-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg border border-slate-700 transition-colors"
           >
-            <Upload className="w-4 h-4 text-emerald-400" />
+            <Upload className="w-4 h-4 text-amber-400" />
             <span>Upload Notes / Quiz</span>
           </button>
         </div>
@@ -123,7 +152,7 @@ export const LecturerDashboard: React.FC = () => {
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Clock className="w-5 h-5 text-[#2E7D32]" />
+                <Clock className="w-5 h-5 text-[#4A2C11] dark:text-amber-400" />
                 <h2 className="text-sm font-bold text-gray-900 dark:text-slate-100">
                   Today's Teaching Schedule & Practicals
                 </h2>
@@ -136,7 +165,7 @@ export const LecturerDashboard: React.FC = () => {
                 <div key={idx} className="p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center space-x-2">
-                      <span className="px-2 py-0.5 bg-[#2E7D32] text-white text-[10px] font-bold rounded">
+                      <span className="px-2 py-0.5 bg-[#4A2C11] text-white text-[10px] font-bold rounded">
                         {cls.code}
                       </span>
                       <span className="text-xs font-bold text-gray-900 dark:text-slate-100">{cls.name}</span>
@@ -151,7 +180,7 @@ export const LecturerDashboard: React.FC = () => {
                   <div className="flex items-center space-x-2 shrink-0">
                     <button
                       onClick={() => setActiveTab('attendance')}
-                      className="px-3 py-1.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-colors"
+                      className="px-3 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-lg transition-colors"
                     >
                       Take Roll Call
                     </button>
@@ -174,12 +203,12 @@ export const LecturerDashboard: React.FC = () => {
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between">
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/80 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-gray-900 dark:text-slate-100">SCA Cupping Scorecard Standard</div>
-                  <div className="text-[10px] text-emerald-800 dark:text-emerald-300">PDF • 2.4 MB • COF-301</div>
+                  <div className="text-[10px] text-amber-800 dark:text-amber-300">PDF • 2.4 MB • COF-301</div>
                 </div>
-                <BookOpen className="w-5 h-5 text-[#2E7D32]" />
+                <BookOpen className="w-5 h-5 text-[#4A2C11]" />
               </div>
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/80 flex items-center justify-between">
@@ -201,7 +230,7 @@ export const LecturerDashboard: React.FC = () => {
                 Pending Assignment Submissions
               </h3>
               {gradeSuccess && (
-                <span className="text-xs text-green-600 font-bold">Grade Saved!</span>
+                <span className="text-xs text-[#4A2C11] dark:text-amber-400 font-bold">Grade Saved!</span>
               )}
             </div>
 
@@ -210,7 +239,7 @@ export const LecturerDashboard: React.FC = () => {
                 <div key={asg.id} className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-gray-900 dark:text-slate-100">{asg.studentName}</span>
-                    <span className="px-1.5 py-0.5 bg-emerald-100 text-[#2E7D32] rounded text-[10px]">{asg.unit}</span>
+                    <span className="px-1.5 py-0.5 bg-amber-100 text-[#4A2C11] rounded text-[10px]">{asg.unit}</span>
                   </div>
                   <div className="text-xs text-gray-600 dark:text-slate-400">{asg.title}</div>
 
@@ -218,7 +247,7 @@ export const LecturerDashboard: React.FC = () => {
                     <span className="text-[11px] font-bold text-gray-500">Score: {asg.score}%</span>
                     <button
                       onClick={() => handleGradeSubmit(asg.id)}
-                      className="px-3 py-1 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold rounded-md text-[10px] transition-colors"
+                      className="px-3 py-1 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold rounded-md text-[10px] transition-colors"
                     >
                       Approve & Post Grade
                     </button>
@@ -229,6 +258,14 @@ export const LecturerDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <QRCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleCameraScanSuccess}
+        students={students}
+        title="Classroom Roll Call Camera Scanner"
+      />
     </div>
   );
 };

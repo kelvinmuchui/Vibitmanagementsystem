@@ -64,18 +64,18 @@ export const PrincipalDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Executive Header Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-[#2E7D32] via-emerald-900 to-[#6F4E37] p-6 rounded-2xl text-white shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-[#4A2C11] via-amber-950 to-stone-900 p-6 rounded-2xl text-white shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
             <span className="px-2.5 py-0.5 bg-amber-400 text-slate-950 font-bold rounded-full text-[10px] uppercase tracking-wider">
               Principal Executive Suite
             </span>
-            <span className="text-xs text-emerald-200">Dr. Evans Mwangi • VBIT School Principal</span>
+            <span className="text-xs text-amber-200">Dr. Evans Mwangi • VBIT School Principal</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Institutional Performance & Strategic Governance
           </h1>
-          <p className="text-xs sm:text-sm text-emerald-100 max-w-2xl">
+          <p className="text-xs sm:text-sm text-amber-100 max-w-2xl">
             Executive overview monitoring institutional KPIs, academic pass rates, revenue targets, coffee industry partnerships, and TVET accreditation metrics.
           </p>
         </div>
@@ -83,7 +83,7 @@ export const PrincipalDashboard: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             onClick={() => setActiveTab('admissions')}
-            className="px-4 py-2 bg-white text-[#2E7D32] font-bold text-xs rounded-lg shadow-sm hover:bg-emerald-50 transition-colors"
+            className="px-4 py-2 bg-white text-[#4A2C11] font-bold text-xs rounded-lg shadow-sm hover:bg-amber-50 transition-colors"
           >
             Review Admissions
           </button>
@@ -154,7 +154,7 @@ export const PrincipalDashboard: React.FC = () => {
                   <XAxis dataKey="dept" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
                   <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val: any, name: any) => [name === 'revenue' ? `KES ${val.toLocaleString()}` : val, name]} />
-                  <Bar dataKey="students" fill="#2E7D32" radius={[4, 4, 0, 0]} name="Students" />
+                  <Bar dataKey="students" fill="#4A2C11" radius={[4, 4, 0, 0]} name="Students" />
                   <Bar dataKey="passRate" fill="#D4AF37" radius={[4, 4, 0, 0]} name="Pass Rate (%)" />
                 </BarChart>
               </ResponsiveContainer>
@@ -165,12 +165,12 @@ export const PrincipalDashboard: React.FC = () => {
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Target className="w-5 h-5 text-[#2E7D32]" />
+                <Target className="w-5 h-5 text-[#4A2C11]" />
                 <h3 className="text-sm font-bold text-gray-900 dark:text-slate-100">
                   Institutional Strategic Objectives (2026 Target)
                 </h3>
               </div>
-              <span className="text-xs font-bold text-[#2E7D32] dark:text-emerald-400">4 Core Goals Active</span>
+              <span className="text-xs font-bold text-[#4A2C11] dark:text-amber-400">4 Core Goals Active</span>
             </div>
 
             <div className="space-y-3.5">
@@ -182,7 +182,7 @@ export const PrincipalDashboard: React.FC = () => {
                   </div>
                   <div className="w-full bg-gray-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                     <div
-                      className="bg-[#2E7D32] h-full rounded-full transition-all duration-500"
+                      className="bg-[#4A2C11] h-full rounded-full transition-all duration-500"
                       style={{ width: `${goal.progress}%` }}
                     ></div>
                   </div>
@@ -212,14 +212,14 @@ export const PrincipalDashboard: React.FC = () => {
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-gray-500">Dept: {app.department}</span>
                     {app.status === 'Approved' ? (
-                      <span className="flex items-center space-x-1 text-green-600 font-bold">
+                      <span className="flex items-center space-x-1 text-[#4A2C11] dark:text-amber-400 font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>Approved</span>
                       </span>
                     ) : (
                       <button
                         onClick={() => handleApprove(app.id, app.title)}
-                        className="px-3 py-1 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold rounded-md text-[10px] transition-colors"
+                        className="px-3 py-1 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold rounded-md text-[10px] transition-colors"
                       >
                         Sign & Approve
                       </button>
@@ -232,7 +232,7 @@ export const PrincipalDashboard: React.FC = () => {
 
           {/* Academic Calendar & Meetings */}
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-3">
-            <div className="flex items-center space-x-2 text-[#6F4E37]">
+            <div className="flex items-center space-x-2 text-[#4A2C11]">
               <Calendar className="w-5 h-5" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500">
                 Upcoming Executive Agenda
@@ -240,9 +240,9 @@ export const PrincipalDashboard: React.FC = () => {
             </div>
 
             <div className="space-y-2.5 text-xs">
-              <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200 dark:border-emerald-800/60">
+              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800/60">
                 <div className="font-bold text-gray-900 dark:text-slate-100">TVETA Accreditation Board Audit</div>
-                <div className="text-[11px] text-emerald-800 dark:text-emerald-300">Tomorrow @ 10:00 AM • Main Boardroom</div>
+                <div className="text-[11px] text-amber-800 dark:text-amber-300">Tomorrow @ 10:00 AM • Main Boardroom</div>
               </div>
 
               <div className="p-2.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg border border-gray-200 dark:border-slate-800">

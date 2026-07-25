@@ -195,10 +195,10 @@ export const AuthModal: React.FC = () => {
               <span>Login to Account</span>
             </button>
             <button
-              onClick={() => { setMode('register'); setMessage(null); }}
+               onClick={() => { setMode('register'); setMessage(null); }}
               className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1.5 ${
                 mode === 'register'
-                  ? 'bg-white dark:bg-slate-900 text-[#2E7D32] dark:text-emerald-400 shadow-sm'
+                  ? 'bg-white dark:bg-slate-900 text-[#4A2C11] dark:text-amber-400 shadow-sm'
                   : 'text-gray-500 dark:text-slate-400 hover:text-gray-800'
               }`}
             >
@@ -212,12 +212,12 @@ export const AuthModal: React.FC = () => {
             <div
               className={`p-3 rounded-lg text-xs font-medium flex items-center space-x-2 ${
                 message.type === 'success'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-[#4A2C11] dark:text-amber-300 border border-amber-200 dark:border-amber-800'
                   : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
               }`}
             >
               {message.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400" />
               ) : (
                 <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
               )}
@@ -240,7 +240,7 @@ export const AuthModal: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="e.g. superadmin@vbit.ac.ke"
-                    className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 focus:ring-2 focus:ring-[#2E7D32] text-gray-900 dark:text-slate-100"
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 focus:ring-2 focus:ring-[#4A2C11] text-gray-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -257,7 +257,7 @@ export const AuthModal: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 focus:ring-2 focus:ring-[#2E7D32] text-gray-900 dark:text-slate-100"
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 focus:ring-2 focus:ring-[#4A2C11] text-gray-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -265,7 +265,7 @@ export const AuthModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center justify-center space-x-2"
+                className="w-full py-2.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center justify-center space-x-2"
               >
                 {loading ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
@@ -343,7 +343,7 @@ export const AuthModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center justify-center space-x-2"
+                className="w-full py-2.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center justify-center space-x-2"
               >
                 {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <span>Store User in MongoDB</span>}
               </button>
@@ -358,33 +358,33 @@ export const AuthModal: React.FC = () => {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
                 onClick={() => handleQuickDemoLogin('superadmin@vbit.ac.ke', 'Super Admin')}
-                className="p-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-emerald-200 dark:border-slate-700 text-left transition-colors"
+                className="p-2 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-amber-200 dark:border-slate-700 text-left transition-colors"
               >
-                <span className="font-bold text-[#2E7D32] dark:text-emerald-400 block">Super Admin</span>
+                <span className="font-bold text-[#4A2C11] dark:text-amber-400 block">Super Admin</span>
                 <span className="text-[10px] text-gray-500 dark:text-slate-400 font-mono">superadmin@vbit.ac.ke</span>
               </button>
 
               <button
                 onClick={() => handleQuickDemoLogin('principal@vbit.ac.ke', 'Principal')}
-                className="p-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-emerald-200 dark:border-slate-700 text-left transition-colors"
+                className="p-2 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-amber-200 dark:border-slate-700 text-left transition-colors"
               >
-                <span className="font-bold text-[#2E7D32] dark:text-emerald-400 block">Principal</span>
+                <span className="font-bold text-[#4A2C11] dark:text-amber-400 block">Principal</span>
                 <span className="text-[10px] text-gray-500 dark:text-slate-400 font-mono">principal@vbit.ac.ke</span>
               </button>
 
               <button
                 onClick={() => handleQuickDemoLogin('lecturer@vbit.ac.ke', 'Trainer / Lecturer')}
-                className="p-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-emerald-200 dark:border-slate-700 text-left transition-colors"
+                className="p-2 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-amber-200 dark:border-slate-700 text-left transition-colors"
               >
-                <span className="font-bold text-[#2E7D32] dark:text-emerald-400 block">Lecturer</span>
+                <span className="font-bold text-[#4A2C11] dark:text-amber-400 block">Lecturer</span>
                 <span className="text-[10px] text-gray-500 dark:text-slate-400 font-mono">lecturer@vbit.ac.ke</span>
               </button>
 
               <button
                 onClick={() => handleQuickDemoLogin('student@vbit.ac.ke', 'Student')}
-                className="p-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-emerald-200 dark:border-slate-700 text-left transition-colors"
+                className="p-2 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg border border-amber-200 dark:border-slate-700 text-left transition-colors"
               >
-                <span className="font-bold text-[#2E7D32] dark:text-emerald-400 block">Student</span>
+                <span className="font-bold text-[#4A2C11] dark:text-amber-400 block">Student</span>
                 <span className="text-[10px] text-gray-500 dark:text-slate-400 font-mono">student@vbit.ac.ke</span>
               </button>
             </div>
@@ -393,7 +393,7 @@ export const AuthModal: React.FC = () => {
           {/* Database Sync Actions */}
           <div className="p-3 bg-gray-50 dark:bg-slate-800/80 rounded-xl border border-gray-200 dark:border-slate-700/80 flex items-center justify-between text-xs">
             <div className="flex items-center space-x-2">
-              <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Database className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
               <div>
                 <p className="font-bold text-gray-800 dark:text-slate-200">MongoDB Data Synchronization</p>
                 <p className="text-[10px] text-gray-500 dark:text-slate-400">Save current institution records to MongoDB</p>
@@ -402,7 +402,7 @@ export const AuthModal: React.FC = () => {
             <button
               onClick={handleManualSync}
               disabled={savingDb}
-              className="px-3 py-1.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold rounded-lg transition-colors flex items-center space-x-1"
+              className="px-3 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold rounded-lg transition-colors flex items-center space-x-1"
             >
               {savingDb ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <span>Sync Now</span>}
             </button>

@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-coffee-primary: #4A2C11;
+    --color-coffee-dark: #371F0B;
+    --color-coffee-light: #8C5A2B;
+    --color-coffee-bg: #FDF8F3;
+  }
+}
+
+.bg-coffee-primary {
+  background-color: #4A2C11;
+}
+
+.bg-coffee-hover:hover {
+  background-color: #5D3A1A;
+}
+
+.text-coffee-primary {
+  color: #4A2C11;
+}
+
+.border-coffee-primary {
+  border-color: #4A2C11;
+}

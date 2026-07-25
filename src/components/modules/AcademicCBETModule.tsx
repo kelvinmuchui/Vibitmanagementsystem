@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ExportButtons } from '../common/ExportButtons';
+import { IntelligentCalendarScheduler } from '../common/IntelligentCalendarScheduler';
 import {
   BookOpen,
   Calendar,
@@ -34,7 +35,7 @@ export const AcademicCBETModule: React.FC = () => {
     addVBITCourse
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'courses' | 'teachers' | 'students'>('courses');
+  const [activeTab, setActiveTab] = useState<'courses' | 'teachers' | 'students' | 'calendar'>('courses');
   const [courseSearch, setCourseSearch] = useState('');
 
   // Assign Course Modal State
@@ -221,7 +222,28 @@ export const AcademicCBETModule: React.FC = () => {
           <Users className="w-4 h-4" />
           <span>Enrolled Students & Course Badges ({students.length})</span>
         </button>
+
+        <button
+          onClick={() => setActiveTab('calendar')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
+            activeTab === 'calendar'
+              ? 'bg-[#2E7D32] text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Calendar className="w-4 h-4 text-amber-300" />
+          <span>Intelligent Timetable & Lab Slot Finder</span>
+        </button>
       </div>
+
+      {/* TAB 4: INTELLIGENT TIMETABLE & CALENDAR */}
+      {activeTab === 'calendar' && (
+        <IntelligentCalendarScheduler
+          vbitCourses={vbitCourses}
+          teachers={teachers}
+          students={students}
+        />
+      )}
 
       {/* TAB 1: COURSES CATALOG */}
       {activeTab === 'courses' && (

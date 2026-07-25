@@ -103,14 +103,14 @@ export const Sidebar: React.FC = () => {
       {/* Brand Header */}
       <div className="p-5 border-b border-gray-100 dark:border-slate-800 space-y-3">
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 bg-[#2E7D32] rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-xs shrink-0">
+          <div className="w-9 h-9 bg-[#4A2C11] rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-xs shrink-0">
             V
           </div>
           <div className="flex flex-col truncate">
-            <span className="text-sm font-bold tracking-tight text-[#2E7D32] dark:text-emerald-400 truncate">
+            <span className="text-sm font-bold tracking-tight text-[#4A2C11] dark:text-amber-400 truncate">
               VBIT SCHOOL
             </span>
-            <span className="text-[10px] text-gray-500 dark:text-slate-400 font-semibold uppercase tracking-widest truncate">
+            <span className="text-[10px] text-amber-800 dark:text-amber-300 font-semibold uppercase tracking-widest truncate">
               Coffee & Agribusiness
             </span>
           </div>
@@ -122,15 +122,15 @@ export const Sidebar: React.FC = () => {
             Active Role View
           </label>
           {activeRole === 'Student' ? (
-            <div className="w-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between shadow-2xs">
+            <div className="w-full text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-[#4A2C11] dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between shadow-2xs">
               <span className="truncate">Student Account</span>
-              <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" />
+              <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0 ml-1" />
             </div>
           ) : (
             <select
               value={activeRole}
               onChange={(e) => setActiveRole(e.target.value as UserRole)}
-              className="w-full text-xs font-bold bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#2E7D32]"
+              className="w-full text-xs font-bold bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#4A2C11]"
             >
               {roleOptions.map(r => (
                 <option key={r} value={r}>
@@ -153,14 +153,14 @@ export const Sidebar: React.FC = () => {
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                 isActive
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-400 font-bold border border-emerald-200 dark:border-emerald-800/80'
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-[#4A2C11] dark:text-amber-400 font-bold border border-amber-200 dark:border-amber-800/80'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800/60'
               }`}
             >
               <div className="flex items-center space-x-2.5 truncate">
                 <Icon
                   className={`w-4 h-4 shrink-0 transition-colors ${
-                    isActive ? 'text-[#2E7D32] dark:text-emerald-400' : 'text-gray-400 dark:text-slate-500'
+                    isActive ? 'text-[#4A2C11] dark:text-amber-400' : 'text-gray-400 dark:text-slate-500'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -170,7 +170,7 @@ export const Sidebar: React.FC = () => {
                 <span
                   className={`px-1.5 py-0.5 text-[9px] font-bold rounded uppercase tracking-wider shrink-0 ${
                     isActive
-                      ? 'bg-[#2E7D32] text-white'
+                      ? 'bg-[#4A2C11] text-white'
                       : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-slate-400'
                   }`}
                 >

@@ -85,22 +85,22 @@ export const SuperAdminDashboard: React.FC = () => {
   ];
 
   const genderDistribution = [
-    { name: 'Male', count: 820, color: '#2E7D32' },
+    { name: 'Male', count: 820, color: '#4A2C11' },
     { name: 'Female', count: 652, color: '#D4AF37' },
-    { name: 'Other', count: 10, color: '#6F4E37' }
+    { name: 'Other', count: 10, color: '#8C5A2B' }
   ];
 
   return (
     <div className="space-y-6">
       {/* SaaS Admin Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-6 rounded-2xl text-white shadow-xl border border-slate-800">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 p-6 rounded-2xl text-white shadow-xl border border-slate-800">
         <div className="space-y-1.5">
           <div className="flex items-center space-x-2">
-            <span className="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider">
               Root Console • Super Admin
             </span>
             <span className="flex items-center space-x-1 text-xs text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
               <span>Cluster Uptime 99.98%</span>
             </span>
           </div>
@@ -116,7 +116,7 @@ export const SuperAdminDashboard: React.FC = () => {
           <button
             onClick={handleBackupNow}
             disabled={backupLoading}
-            className="flex items-center space-x-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg shadow-sm transition-all disabled:opacity-50"
+            className="flex items-center space-x-2 px-4 py-2 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white text-xs font-bold rounded-lg shadow-sm transition-all disabled:opacity-50"
           >
             <Database className="w-4 h-4" />
             <span>{backupLoading ? 'Creating Backup...' : backupSuccess ? 'Snapshot Ready!' : 'Backup Database'}</span>
@@ -126,7 +126,7 @@ export const SuperAdminDashboard: React.FC = () => {
             onClick={() => setActiveTab('audit-settings')}
             className="flex items-center space-x-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-lg transition-colors"
           >
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-amber-400" />
             <span>RBAC & Audit Trail</span>
           </button>
         </div>
@@ -135,7 +135,7 @@ export const SuperAdminDashboard: React.FC = () => {
       {/* System Health & Infrastructure Bar */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 flex items-center space-x-3 shadow-xs">
-          <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/50 rounded-lg text-[#2E7D32]">
+          <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 rounded-lg text-[#4A2C11] dark:text-amber-400">
             <Server className="w-5 h-5" />
           </div>
           <div>
@@ -229,15 +229,15 @@ export const SuperAdminDashboard: React.FC = () => {
               <AreaChart data={revenueTrendData}>
                 <defs>
                   <linearGradient id="adminRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2E7D32" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#2E7D32" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#4A2C11" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#4A2C11" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} tickFormatter={(val) => `${val / 1000000}M`} />
                 <Tooltip formatter={(val: any) => [`KES ${Number(val).toLocaleString()}`, 'Revenue']} />
-                <Area type="monotone" dataKey="revenue" stroke="#2E7D32" strokeWidth={3} fillOpacity={1} fill="url(#adminRev)" />
+                <Area type="monotone" dataKey="revenue" stroke="#4A2C11" strokeWidth={3} fillOpacity={1} fill="url(#adminRev)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -296,9 +296,9 @@ export const SuperAdminDashboard: React.FC = () => {
           <div className="grid grid-cols-2 gap-2.5">
             <button
               onClick={() => setActiveTab('admissions')}
-              className="p-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-left space-y-1 transition-colors"
+              className="p-3 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800/80 rounded-xl text-left space-y-1 transition-colors"
             >
-              <UserPlus className="w-5 h-5 text-[#2E7D32]" />
+              <UserPlus className="w-5 h-5 text-[#4A2C11] dark:text-amber-400" />
               <div className="text-xs font-bold text-gray-900 dark:text-slate-100">Review Admissions</div>
               <div className="text-[10px] text-gray-500">{admissions.filter(a => a.status === 'Submitted').length} Pending</div>
             </button>
@@ -340,7 +340,7 @@ export const SuperAdminDashboard: React.FC = () => {
             </h3>
             <button
               onClick={() => setActiveTab('audit-settings')}
-              className="text-xs text-[#2E7D32] dark:text-emerald-400 font-bold hover:underline flex items-center space-x-1"
+              className="text-xs text-[#4A2C11] dark:text-amber-400 font-bold hover:underline flex items-center space-x-1"
             >
               <span>Full Audit Matrix</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -361,7 +361,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 {auditLogs.slice(0, 5).map(log => (
                   <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/40">
                     <td className="p-2.5 font-bold text-gray-900 dark:text-slate-100">{log.userName}</td>
-                    <td className="p-2.5 font-semibold text-[#2E7D32] dark:text-emerald-400">{log.action}</td>
+                    <td className="p-2.5 font-semibold text-[#4A2C11] dark:text-amber-400">{log.action}</td>
                     <td className="p-2.5 font-mono text-gray-400 text-[11px]">{log.ipAddress}</td>
                     <td className="p-2.5 text-right text-gray-400 text-[11px]">{log.timestamp}</td>
                   </tr>

@@ -85,8 +85,8 @@ export const Navbar: React.FC = () => {
           onClick={() => setAuthModalOpen(true)}
           className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${
             dbStatus.connected
-              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-              : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+              ? 'bg-amber-50 dark:bg-amber-950/60 text-[#4A2C11] dark:text-amber-300 border-amber-300 dark:border-amber-800'
+              : 'bg-stone-50 dark:bg-stone-900/50 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-800'
           }`}
           title="MongoDB Auth & Data Sync Terminal"
         >
@@ -96,10 +96,10 @@ export const Navbar: React.FC = () => {
 
         {/* Role Switcher */}
         {activeRole === 'Student' ? (
-          <div className="flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-[#2E7D32] dark:text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
+          <div className="flex items-center space-x-1.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[#4A2C11] dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#4A2C11] dark:text-amber-400" />
             <span>Student Portal</span>
-            <Lock className="w-3 h-3 text-emerald-600 ml-0.5" />
+            <Lock className="w-3 h-3 text-amber-700 dark:text-amber-400 ml-0.5" />
           </div>
         ) : (
           <div className="relative group">
@@ -107,7 +107,7 @@ export const Navbar: React.FC = () => {
               type="button"
               className="flex items-center space-x-1.5 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 text-gray-800 dark:text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#4A2C11] dark:text-amber-400" />
               <span className="max-w-[100px] sm:max-w-none truncate">{activeRole}</span>
               <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
             </button>
@@ -123,12 +123,12 @@ export const Navbar: React.FC = () => {
                   onClick={() => setActiveRole(role)}
                   className={`w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center justify-between ${
                     activeRole === role
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#2E7D32] dark:text-emerald-300 font-semibold'
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-[#4A2C11] dark:text-amber-300 font-semibold'
                       : 'text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
                   }`}
                 >
                   <span>{role}</span>
-                  {activeRole === role && <span className="w-1.5 h-1.5 rounded-full bg-[#2E7D32]"></span>}
+                  {activeRole === role && <span className="w-1.5 h-1.5 rounded-full bg-[#4A2C11]"></span>}
                 </button>
               ))}
             </div>
@@ -138,7 +138,7 @@ export const Navbar: React.FC = () => {
         {/* AI Palette Quick Trigger */}
         <button
           onClick={() => setIsCommandPaletteOpen(true)}
-          className="p-2 text-[#2E7D32] dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-full transition-colors"
+          className="p-2 text-[#4A2C11] dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-full transition-colors"
           title="AI Studio Assistant"
         >
           <Sparkles className="w-4 h-4" />
@@ -177,7 +177,7 @@ export const Navbar: React.FC = () => {
             <p className="text-xs font-bold text-gray-900 dark:text-slate-100 leading-tight flex items-center space-x-1">
               <span>{activeUser.name}</span>
               {isLoggedIn ? (
-                <UserCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
+                <UserCheck className="w-3.5 h-3.5 text-[#4A2C11] dark:text-amber-400" />
               ) : (
                 <LogIn className="w-3 h-3 text-amber-500" />
               )}
@@ -186,7 +186,7 @@ export const Navbar: React.FC = () => {
               {isLoggedIn ? activeRole : 'Click to Log In'}
             </p>
           </div>
-          <div className="w-9 h-9 bg-[#2E7D32] rounded-full border-2 border-white dark:border-slate-800 shadow-xs flex items-center justify-center text-white font-bold text-xs shrink-0">
+          <div className="w-9 h-9 bg-[#4A2C11] rounded-full border-2 border-white dark:border-slate-800 shadow-xs flex items-center justify-center text-white font-bold text-xs shrink-0">
             {activeUser.name ? activeUser.name.split(' ').map(n => n[0]).join('').substring(0, 2) : 'VB'}
           </div>
         </button>

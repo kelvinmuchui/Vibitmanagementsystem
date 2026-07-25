@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useApp } from '../../context/AppContext';
 import { getActiveStudent } from '../../utils/studentHelper';
 import { Student, CBETLevel } from '../../types';
 import { ExportButtons } from '../common/ExportButtons';
+import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
 import {
   Users,
   Search,
@@ -13,7 +15,8 @@ import {
   ShieldCheck,
   Phone,
   Mail,
-  UserCheck
+  UserCheck,
+  Camera
 } from 'lucide-react';
 
 export const StudentInfoModule: React.FC = () => {
@@ -26,6 +29,12 @@ export const StudentInfoModule: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStudentForID, setSelectedStudentForID] = useState<Student | null>(null);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState<boolean>(false);
+  const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+
+  const handleScanSuccess = (student: Student) => {
+    setSelectedStudentForID(student);
+    setSearchQuery(student.regNo);
+  };
 
   // New Student Form State
   const [newRegNo, setNewRegNo] = useState(`VBIT/CFT/2026/${Math.floor(1000 + Math.random() * 9000)}`);
@@ -107,6 +116,13 @@ export const StudentInfoModule: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3">
+          <button
+            onClick={() => setIsScannerOpen(true)}
+            className="flex items-center space-x-2 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-md transition-all border border-amber-300"
+          >
+            <Camera className="w-4 h-4 text-slate-950" />
+            <span>Scan ID Camera</span>
+          </button>
           <ExportButtons title="VBIT_Students_List" data={filteredStudents} />
           {!isStudent && (
             <button
@@ -274,9 +290,13 @@ export const StudentInfoModule: React.FC = () => {
                   <div>Phone: {selectedStudentForID.phone}</div>
                 </div>
 
-                {/* QR Code Graphic Simulation */}
-                <div className="w-14 h-14 bg-white p-1 rounded-lg flex items-center justify-center shadow-inner">
-                  <QrCode className="w-12 h-12 text-slate-950" />
+                {/* Real Scan-Ready QR Code */}
+                <div className="w-16 h-16 bg-white p-1 rounded-lg flex items-center justify-center shadow-inner shrink-0">
+                  <QRCodeSVG 
+                    value={selectedStudentForID.qrCodeData || `Name: ${selectedStudentForID.fullName} | RegNo: ${selectedStudentForID.regNo}`} 
+                    size={56}
+                    level="M"
+                  />
                 </div>
               </div>
             </div>
@@ -431,6 +451,14 @@ export const StudentInfoModule: React.FC = () => {
           </div>
         </div>
       )}
+
+      <QRCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleScanSuccess}
+        students={students}
+        title="Student Identity Verification Scanner"
+      />
     </div>
   );
 };
