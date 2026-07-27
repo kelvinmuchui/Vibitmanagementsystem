@@ -55,11 +55,12 @@ export const Sidebar: React.FC = () => {
       case 'Principal':
         return [
           { id: 'dashboard', label: 'Executive Overview', icon: LayoutDashboard, badge: 'Strategic' },
+          { id: 'finance', label: 'Financial Snapshot', icon: CreditCard, badge: 'M-Pesa' },
+          { id: 'hr-inventory', label: 'HR & Operations', icon: Building2, badge: 'Staff' },
+          { id: 'academic-cbet', label: 'Academics & CBET', icon: BookOpen, badge: 'CDACC' },
           { id: 'students', label: 'Institutional Enrollment', icon: Users },
           { id: 'admissions', label: 'Admissions Pipeline', icon: GraduationCap },
-          { id: 'finance', label: 'Financial Snapshot', icon: CreditCard, badge: 'Target' },
           { id: 'coffee-agri', label: 'Coffee & Agri Yields', icon: Coffee },
-          { id: 'academic-cbet', label: 'Academics & CBET', icon: BookOpen },
           { id: 'examinations', label: 'Pass Rates & Results', icon: FileSpreadsheet },
           { id: 'crm-comm', label: 'Outreach & Board', icon: Send },
           { id: 'audit-settings', label: 'Governance & Audit', icon: ShieldCheck }
@@ -70,7 +71,6 @@ export const Sidebar: React.FC = () => {
           { id: 'dashboard', label: 'LMS Workspace', icon: LayoutDashboard, badge: 'LMS' },
           { id: 'attendance', label: 'Take Roll Call', icon: QrCode, badge: 'Action' },
           { id: 'lms', label: 'Learning Materials', icon: Video },
-          { id: 'academic-cbet', label: 'Unit Lesson Plans', icon: BookOpen },
           { id: 'examinations', label: 'Grade Assignments', icon: FileSpreadsheet },
           { id: 'coffee-agri', label: 'Coffee Lab Sessions', icon: Coffee },
           { id: 'students', label: 'Assigned Students', icon: Users }
@@ -81,7 +81,6 @@ export const Sidebar: React.FC = () => {
         return [
           { id: 'dashboard', label: 'Student Portal', icon: LayoutDashboard, badge: 'Level 6' },
           { id: 'lms', label: 'My Units & Notes', icon: Video },
-          { id: 'finance', label: 'Fees & M-Pesa', icon: CreditCard, badge: 'Pay' },
           { id: 'examinations', label: 'Transcripts & CATs', icon: FileSpreadsheet },
           { id: 'attendance', label: 'My Attendance Record', icon: UserCheck },
           { id: 'coffee-agri', label: 'Coffee Practical Hours', icon: Coffee }
@@ -121,24 +120,21 @@ export const Sidebar: React.FC = () => {
           <label className="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider block mb-1">
             Active Role View
           </label>
-          {activeRole === 'Student' ? (
-            <div className="w-full text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-[#4A2C11] dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between shadow-2xs">
-              <span className="truncate">Student Account</span>
-              <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0 ml-1" />
-            </div>
-          ) : (
-            <select
-              value={activeRole}
-              onChange={(e) => setActiveRole(e.target.value as UserRole)}
-              className="w-full text-xs font-bold bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#4A2C11]"
-            >
-              {roleOptions.map(r => (
-                <option key={r} value={r}>
-                  {r === 'Trainer / Lecturer' ? 'Lecturer' : r} Dashboard
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            value={activeRole}
+            onChange={(e) => {
+              const newRole = e.target.value as UserRole;
+              setActiveRole(newRole);
+              setActiveTab('dashboard'); // Jump to main role dashboard when switching
+            }}
+            className="w-full text-xs font-bold bg-amber-50 dark:bg-slate-800 text-[#4A2C11] dark:text-amber-300 border border-amber-300 dark:border-slate-700 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#4A2C11] cursor-pointer"
+          >
+            {roleOptions.map(r => (
+              <option key={r} value={r}>
+                {r === 'Trainer / Lecturer' ? 'Lecturer' : r} Dashboard
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

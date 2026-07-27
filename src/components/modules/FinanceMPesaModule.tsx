@@ -16,7 +16,8 @@ import {
   Lock,
   TrendingUp,
   AlertCircle,
-  Award
+  Award,
+  Printer
 } from 'lucide-react';
 
 export const FinanceMPesaModule: React.FC = () => {
@@ -53,6 +54,7 @@ export const FinanceMPesaModule: React.FC = () => {
 
   // New Invoice State
   const [isNewInvoiceModalOpen, setIsNewInvoiceModalOpen] = useState(false);
+  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [invStudentId, setInvStudentId] = useState(students[0]?.id || 'std-101');
   const [invAmount, setInvAmount] = useState(34000);
 
@@ -284,6 +286,18 @@ export const FinanceMPesaModule: React.FC = () => {
             </span>
           </div>
         </div>
+
+        {/* Action: Generate Fee Clearance Certificate */}
+        <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setIsCertModalOpen(true)}
+            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-xs rounded-xl transition-all shadow-xs flex items-center space-x-2"
+          >
+            <Award className="w-4 h-4 text-amber-400 dark:text-slate-950" />
+            <span>Generate Official Fee Clearance Certificate</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -468,6 +482,83 @@ export const FinanceMPesaModule: React.FC = () => {
                 Generate Official Invoice
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Official Fee Clearance Certificate Modal */}
+      {isCertModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-2xl w-full border-2 border-amber-500 shadow-2xl space-y-6 relative text-xs">
+            <button
+              onClick={() => setIsCertModalOpen(false)}
+              className="absolute top-4 right-4 p-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded-xl"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Certificate Header */}
+            <div className="text-center space-y-2 border-b-2 border-amber-500 pb-4">
+              <div className="text-[11px] font-black tracking-widest text-amber-700 dark:text-amber-400 uppercase">
+                VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)
+              </div>
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+                OFFICIAL FINANCIAL FEE CLEARANCE CERTIFICATE
+              </h2>
+              <div className="text-[10px] text-slate-500 font-mono">
+                REGISTRATION REF: VBIT-FIN-{targetStudent.regNo}-2026 | CDACC TVET AUTHORIZED
+              </div>
+            </div>
+
+            {/* Certificate Content */}
+            <div className="space-y-4 p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl border border-amber-200/80 dark:border-amber-900/50 text-slate-800 dark:text-slate-200 leading-relaxed font-serif">
+              <p className="text-sm">
+                This is to officially certify that student <strong className="font-sans text-amber-900 dark:text-amber-300 font-extrabold">{targetStudent.fullName}</strong> (Reg No: <strong className="font-mono">{targetStudent.regNo}</strong>), enrolled in <strong className="font-sans">{targetStudent.program || 'Diploma in Coffee Technology'}</strong>, has completed the necessary financial billing audit for the current academic session.
+              </p>
+
+              <div className="grid grid-cols-2 gap-4 font-sans text-xs bg-white dark:bg-slate-900 p-4 rounded-xl border border-amber-200 dark:border-amber-900">
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Total Billed Tuition:</span>
+                  <span className="font-bold text-slate-900 dark:text-slate-100">KES {targetTotalFees.toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Total Paid via M-Pesa / Bank:</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">KES {targetPaidFees.toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Current Fee Balance:</span>
+                  <span className={`font-extrabold ${targetFeeBalance === 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    KES {targetFeeBalance.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Examination Clearance Status:</span>
+                  <span className="font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center space-x-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{targetPercentage >= 75 ? 'PERMIT APPROVED' : 'CONDITIONAL PERMIT'}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Certificate Signatures & Actions */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="text-[10px] text-slate-500 font-mono">
+                <div>Issued: {new Date().toLocaleDateString('en-KE')}</div>
+                <div>Digital Verification QR Key: 0x8F9A2B4C1E</div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-extrabold text-xs rounded-xl shadow-md flex items-center space-x-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Certificate</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

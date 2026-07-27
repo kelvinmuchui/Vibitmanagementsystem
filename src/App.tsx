@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { Lock, ShieldAlert } from 'lucide-react';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar } from './components/layout/Sidebar';
 import { Footer } from './components/layout/Footer';
@@ -29,7 +30,7 @@ import { AIStudioHubModule } from './components/modules/AIStudioHubModule';
 import { AuditSettingsModule } from './components/modules/AuditSettingsModule';
 
 const MainLayout: React.FC = () => {
-  const { activeTab, activeRole } = useApp();
+  const { activeTab, setActiveTab, activeRole } = useApp();
 
   const renderDashboardByRole = () => {
     switch (activeRole) {
@@ -46,6 +47,35 @@ const MainLayout: React.FC = () => {
   };
 
   const renderActiveModule = () => {
+    // Executive-only module access control (Super Admin & Principal)
+    const isExecutiveRole = activeRole === 'Super Admin' || activeRole === 'Principal';
+    const isExecutiveModule = ['finance', 'hr-inventory', 'academic-cbet'].includes(activeTab);
+
+    if (isExecutiveModule && !isExecutiveRole) {
+      return (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-xs max-w-md mx-auto my-12">
+          <div className="w-14 h-14 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 rounded-2xl flex items-center justify-center mx-auto border border-amber-300 dark:border-amber-800">
+            <Lock className="w-7 h-7" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+              Executive Role Restricted View
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              The <strong>Finance & M-Pesa</strong>, <strong>HR & Infrastructure</strong>, and <strong>Academics & CBET</strong> modules are strictly reserved for <strong>Super Admin</strong> and <strong>Principal</strong> leadership accounts.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-xs rounded-xl transition-all shadow-xs"
+          >
+            Return to Role Dashboard
+          </button>
+        </div>
+      );
+    }
+
     switch (activeTab) {
       case 'dashboard':
         return renderDashboardByRole();

@@ -10,7 +10,8 @@ export const CommandPalette: React.FC = () => {
     nurseryBatches,
     cuppingRecords,
     feeInvoices,
-    setActiveTab
+    setActiveTab,
+    activeRole
   } = useApp();
 
   const [query, setQuery] = useState('');
@@ -108,16 +109,18 @@ export const CommandPalette: React.FC = () => {
                   </div>
                 </button>
 
-                <button
-                  onClick={() => handleSelectNav('finance')}
-                  className="flex items-center space-x-2.5 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/50 text-left hover:bg-emerald-100 transition-colors"
-                >
-                  <CreditCard className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <div>
-                    <div className="text-xs font-semibold text-emerald-950 dark:text-emerald-200">M-Pesa STK Fee Portal</div>
-                    <div className="text-[10px] text-emerald-700 dark:text-emerald-400">Pay tuition instantly</div>
-                  </div>
-                </button>
+                {(activeRole === 'Super Admin' || activeRole === 'Principal') && (
+                  <button
+                    onClick={() => handleSelectNav('finance')}
+                    className="flex items-center space-x-2.5 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/50 text-left hover:bg-emerald-100 transition-colors"
+                  >
+                    <CreditCard className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold text-emerald-950 dark:text-emerald-200">M-Pesa STK Fee Portal</div>
+                      <div className="text-[10px] text-emerald-700 dark:text-emerald-400">Manage billing & claims</div>
+                    </div>
+                  </button>
+                )}
               </div>
             </div>
           )}

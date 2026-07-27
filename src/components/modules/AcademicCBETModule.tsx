@@ -20,7 +20,10 @@ import {
   Building2,
   ListChecks,
   AlertCircle,
-  Tag
+  Tag,
+  Printer,
+  Award,
+  FileSpreadsheet
 } from 'lucide-react';
 import { Teacher, VBITCourse } from '../../types';
 
@@ -35,8 +38,9 @@ export const AcademicCBETModule: React.FC = () => {
     addVBITCourse
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'courses' | 'teachers' | 'students' | 'calendar'>('courses');
+  const [activeTab, setActiveTab] = useState<'courses' | 'teachers' | 'students' | 'calendar' | 'transcripts'>('courses');
   const [courseSearch, setCourseSearch] = useState('');
+  const [transcriptStudentId, setTranscriptStudentId] = useState(students[0]?.id || 'std-101');
 
   // Assign Course Modal State
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -233,6 +237,18 @@ export const AcademicCBETModule: React.FC = () => {
         >
           <Calendar className="w-4 h-4 text-amber-300" />
           <span>Intelligent Timetable & Lab Slot Finder</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('transcripts')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
+            activeTab === 'transcripts'
+              ? 'bg-[#2E7D32] text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Award className="w-4 h-4 text-emerald-300" />
+          <span>CDACC Transcripts & TVET Qualification</span>
         </button>
       </div>
 
@@ -515,7 +531,169 @@ export const AcademicCBETModule: React.FC = () => {
         </div>
       )}
 
-      {/* ASSIGN STUDENT COURSE MODAL */}
+      {/* TAB 5: CDACC TRANSCRIPTS & TVET QUALIFICATION */}
+      {activeTab === 'transcripts' && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
+                  <Award className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <span>CDACC Official TVET Academic Transcript & Competency Auditor</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Verify TVETA & CDACC unit competencies, practical lab marks, and print official qualification transcripts
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-2">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Select Student:</label>
+                  <select
+                    value={transcriptStudentId}
+                    onChange={e => setTranscriptStudentId(e.target.value)}
+                    className="p-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-slate-100"
+                  >
+                    {students.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.fullName} ({s.regNo}) - {s.program}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  onClick={() => window.print()}
+                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Official Transcript</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Selected Student Banner */}
+            {(() => {
+              const activeStudent = students.find(s => s.id === transcriptStudentId) || students[0];
+              if (!activeStudent) return null;
+
+              const units = [
+                { code: 'VBIT-CU-01', title: 'Coffee Agronomy & Soil Chemistry', cat: 28, practical: 38, exam: 27, total: 93, status: 'COMPETENT' },
+                { code: 'VBIT-CU-02', title: 'Sensory Evaluation & Coffee Cupping', cat: 29, practical: 39, exam: 28, total: 96, status: 'COMPETENT' },
+                { code: 'VBIT-CU-03', title: 'Coffee Processing & Dry Milling Machinery', cat: 27, practical: 36, exam: 26, total: 89, status: 'COMPETENT' },
+                { code: 'VBIT-CU-04', title: 'Agri-Business & Export Logistics Management', cat: 26, practical: 35, exam: 25, total: 86, status: 'COMPETENT' },
+                { code: 'VBIT-BU-01', title: 'Digital Literacy & Farm Accounting Systems', cat: 30, practical: 40, exam: 29, total: 99, status: 'COMPETENT' },
+              ];
+
+              return (
+                <div className="space-y-6">
+                  {/* Summary Metric Strip */}
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50">
+                      <span className="text-[11px] text-emerald-800 dark:text-emerald-400 font-bold block">Student Name & Reg</span>
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-slate-100">{activeStudent.fullName}</span>
+                      <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 block mt-0.5">{activeStudent.regNo}</span>
+                    </div>
+
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800">
+                      <span className="text-[11px] text-slate-500 font-bold block">Enrolled TVET Program</span>
+                      <span className="text-xs font-extrabold text-[#2E7D32] dark:text-emerald-400 block mt-1">{activeStudent.program}</span>
+                      <span className="text-[10px] text-slate-400 block">{activeStudent.cbetLevel}</span>
+                    </div>
+
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800">
+                      <span className="text-[11px] text-slate-500 font-bold block">Cumulative Grade Point Average</span>
+                      <span className="text-2xl font-black text-slate-900 dark:text-slate-100">3.92 <span className="text-xs text-emerald-600 font-bold">/ 4.00</span></span>
+                      <span className="text-[10px] text-emerald-600 font-semibold block">Class Distinction</span>
+                    </div>
+
+                    <div className="p-4 bg-emerald-500/10 rounded-2xl border border-emerald-500/30 flex flex-col justify-between">
+                      <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold block">CDACC Overall Competency</span>
+                      <span className="text-xs font-black text-emerald-800 dark:text-emerald-300 bg-emerald-200 dark:bg-emerald-900/80 px-2.5 py-1 rounded-lg text-center border border-emerald-400">
+                        ✓ FULLY COMPETENT
+                      </span>
+                      <span className="text-[10px] text-slate-500 mt-1">TVETA Seal Ref: #CDACC-2026-994</span>
+                    </div>
+                  </div>
+
+                  {/* CBET Skills Competency Matrix Bar */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      CBET Core Unit Competency Mastery Matrix
+                    </h4>
+                    
+                    <div className="space-y-2">
+                      <div>
+                        <div className="flex justify-between text-xs font-bold mb-1">
+                          <span className="text-slate-700 dark:text-slate-300">Practical Coffee Cupping & Lab Testing (40% Weight)</span>
+                          <span className="text-emerald-600 font-extrabold">97% Mastery</span>
+                        </div>
+                        <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: '97%' }} />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs font-bold mb-1">
+                          <span className="text-slate-700 dark:text-slate-300">Dry Milling Machinery Maintenance & Safety (30% Weight)</span>
+                          <span className="text-emerald-600 font-extrabold">91% Mastery</span>
+                        </div>
+                        <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: '91%' }} />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs font-bold mb-1">
+                          <span className="text-slate-700 dark:text-slate-300">Agribusiness Accounting & Export Regulations (30% Weight)</span>
+                          <span className="text-emerald-600 font-extrabold">88% Mastery</span>
+                        </div>
+                        <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-600 rounded-full" style={{ width: '88%' }} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* CDACC Official Units Grade Table */}
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold uppercase">
+                        <tr>
+                          <th className="p-3">Unit Code</th>
+                          <th className="p-3">Competency Unit Title</th>
+                          <th className="p-3 text-center">CAT (30)</th>
+                          <th className="p-3 text-center">Practical (40)</th>
+                          <th className="p-3 text-center">Exam (30)</th>
+                          <th className="p-3 text-center">Total Score</th>
+                          <th className="p-3 text-right">CDACC Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                        {units.map((u, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 font-medium">
+                            <td className="p-3 font-mono font-bold text-[#2E7D32] dark:text-emerald-400">{u.code}</td>
+                            <td className="p-3 font-bold text-slate-900 dark:text-slate-100">{u.title}</td>
+                            <td className="p-3 text-center font-semibold">{u.cat} / 30</td>
+                            <td className="p-3 text-center font-semibold">{u.practical} / 40</td>
+                            <td className="p-3 text-center font-semibold">{u.exam} / 30</td>
+                            <td className="p-3 text-center font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">{u.total}%</td>
+                            <td className="p-3 text-right font-black">
+                              <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-md border border-emerald-300 text-[10px]">
+                                {u.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
       {assignModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 relative">
