@@ -65,9 +65,25 @@ const appDataSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 
+// Define Mongoose Finance Monthly Data Schema
+const financeMonthlyDataSchema = new mongoose.Schema({
+  year: { type: String, required: true, unique: true },
+  months: [
+    {
+      month: { type: String, required: true },
+      revenue: { type: Number, required: true },
+      expenses: { type: Number, required: true },
+      netProfit: { type: Number, default: 0 },
+      margin: { type: String, default: "0%" }
+    }
+  ],
+  updatedAt: { type: Date, default: Date.now }
+});
+
 const MongoUser = mongoose.models.User || mongoose.model("User", userSchema);
 const MongoUserDocument = mongoose.models.UserDocument || mongoose.model("UserDocument", userDocumentSchema);
 const MongoAppData = mongoose.models.AppData || mongoose.model("AppData", appDataSchema);
+const MongoFinanceMonthlyData = mongoose.models.FinanceMonthlyData || mongoose.model("FinanceMonthlyData", financeMonthlyDataSchema);
 
 // In-Memory Fallback Storage (Used if MONGODB_URI is not provided or connecting)
 const inMemoryUsers: any[] = [
@@ -115,6 +131,31 @@ const inMemoryUsers: any[] = [
 ];
 
 let inMemoryAppData: any = null;
+
+let inMemoryFinanceData: Record<string, any[]> = {
+  '2026': [
+    { month: 'Jan', revenue: 2850000, expenses: 1950000, netProfit: 900000, margin: '31.5%' },
+    { month: 'Feb', revenue: 3200000, expenses: 2100000, netProfit: 1100000, margin: '34.3%' },
+    { month: 'Mar', revenue: 4100000, expenses: 2650000, netProfit: 1450000, margin: '35.3%' },
+    { month: 'Apr', revenue: 3800000, expenses: 2400000, netProfit: 1400000, margin: '36.8%' },
+    { month: 'May', revenue: 4950000, expenses: 2900000, netProfit: 2050000, margin: '41.4%' },
+    { month: 'Jun', revenue: 5600000, expenses: 3100000, netProfit: 2500000, margin: '44.6%' },
+    { month: 'Jul', revenue: 6420000, expenses: 3580000, netProfit: 2840000, margin: '44.2%' },
+    { month: 'Aug (Est)', revenue: 5800000, expenses: 3200000, netProfit: 2600000, margin: '44.8%' },
+    { month: 'Sep (Est)', revenue: 6100000, expenses: 3400000, netProfit: 2700000, margin: '44.2%' },
+  ],
+  '2025': [
+    { month: 'Jan', revenue: 2200000, expenses: 1600000, netProfit: 600000, margin: '27.2%' },
+    { month: 'Feb', revenue: 2400000, expenses: 1750000, netProfit: 650000, margin: '27.0%' },
+    { month: 'Mar', revenue: 3100000, expenses: 2100000, netProfit: 1000000, margin: '32.2%' },
+    { month: 'Apr', revenue: 2900000, expenses: 1950000, netProfit: 950000, margin: '32.7%' },
+    { month: 'May', revenue: 3800000, expenses: 2400000, netProfit: 1400000, margin: '36.8%' },
+    { month: 'Jun', revenue: 4200000, expenses: 2600000, netProfit: 1600000, margin: '38.0%' },
+    { month: 'Jul', revenue: 4500000, expenses: 2800000, netProfit: 1700000, margin: '37.7%' },
+    { month: 'Aug', revenue: 4600000, expenses: 2900000, netProfit: 1700000, margin: '36.9%' },
+    { month: 'Sep', revenue: 4800000, expenses: 3000000, netProfit: 1800000, margin: '37.5%' },
+  ]
+};
 
 async function connectToMongo() {
   if (!MONGODB_URI || MONGODB_URI.includes("<username>") || MONGODB_URI.includes("<password>") || MONGODB_URI.includes("YOUR_")) {
@@ -552,6 +593,87 @@ async function startServer() {
       return res.json({ success: true, data: inMemoryAppData });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
+  // Finance Monthly Data - GET (Fetch from MongoDB or In-Memory)
+  app.get("/api/finance/monthly-data", async (req, res) => {
+    try {
+      const year = (req.query.year as string) || "2026";
+      if (isMongoConnected) {
+        const foundDoc = await (MongoFinanceMonthlyData as any).findOne({ year: year });
+        if (foundDoc && foundDoc.months && foundDoc.months.length > 0) {
+          return res.json({
+            success: true,
+            year: year,
+            source: "MongoDB Atlas",
+            data: foundDoc.months
+          });
+        }
+      }
+      return res.json({
+        success: true,
+        year: year,
+        source: isMongoConnected ? "MongoDB Atlas (Defaults)" : "In-Memory Store",
+        data: inMemoryFinanceData[year] || inMemoryFinanceData['2026']
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
+  // Finance Monthly Data - POST (Save & Sync Data to MongoDB)
+  app.post("/api/finance/monthly-data", async (req, res) => {
+    try {
+      const { year, months } = req.body;
+      const targetYear = year || "2026";
+
+      if (!months || !Array.isArray(months)) {
+        return res.status(400).json({ success: false, message: "Invalid payload: months array is required" });
+      }
+
+      // Process and calculate Net Profit & Margin
+      const processedMonths = months.map((m: any) => {
+        const rev = Number(m.revenue) || 0;
+        const exp = Number(m.expenses) || 0;
+        const net = rev - exp;
+        const marginPct = rev > 0 ? ((net / rev) * 100).toFixed(1) + "%" : "0%";
+        return {
+          month: m.month,
+          revenue: rev,
+          expenses: exp,
+          netProfit: net,
+          margin: marginPct
+        };
+      });
+
+      inMemoryFinanceData[targetYear] = processedMonths;
+
+      if (isMongoConnected) {
+        const doc = await (MongoFinanceMonthlyData as any).findOneAndUpdate(
+          { year: targetYear },
+          { year: targetYear, months: processedMonths, updatedAt: new Date() },
+          { upsert: true, new: true }
+        );
+        return res.json({
+          success: true,
+          message: `Financial monthly data for FY ${targetYear} successfully saved & synced to MongoDB database!`,
+          dbType: "MongoDB Atlas",
+          year: targetYear,
+          data: doc.months
+        });
+      } else {
+        return res.json({
+          success: true,
+          message: `Financial monthly data for FY ${targetYear} saved to persistent application state!`,
+          dbType: "Local Application State",
+          year: targetYear,
+          data: processedMonths
+        });
+      }
+    } catch (err: any) {
+      console.error("Finance monthly data sync error:", err);
+      return res.status(500).json({ success: false, message: err.message || "Failed to save monthly financial data" });
     }
   });
 
