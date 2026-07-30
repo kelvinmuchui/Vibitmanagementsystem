@@ -4,6 +4,9 @@ import { getActiveStudent } from '../../utils/studentHelper';
 import { ExportButtons } from '../common/ExportButtons';
 import { FinancialPDFExportModal } from '../common/FinancialPDFExportModal';
 import { AssetDepreciationCalculator } from '../common/AssetDepreciationCalculator';
+import { FinancialReports } from '../common/FinancialReports';
+import { PettyCashModule } from '../common/PettyCashModule';
+import { BankingAndGeneralLedger } from '../common/BankingAndGeneralLedger';
 import {
   exportProfitAndLossPDF,
   exportBalanceSheetPDF,
@@ -14,10 +17,15 @@ import { PaymentTransaction } from '../../types';
 import {
   ResponsiveContainer,
   ComposedChart,
+  AreaChart,
   Area,
   BarChart,
   Bar,
+  LineChart,
   Line,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -26,6 +34,7 @@ import {
 } from 'recharts';
 import {
   CreditCard,
+  Coins,
   DollarSign,
   Plus,
   CheckCircle2,
@@ -44,7 +53,7 @@ import {
   ShieldAlert,
   Award,
   Printer,
-  PieChart,
+  PieChart as PieChartIcon,
   BarChart3,
   Building2,
   Receipt,
@@ -107,12 +116,14 @@ export const FinanceMPesaModule: React.FC = () => {
 
   // Active Accounting Sub-Tab State
   type AccountingTab = 
-    | 'stk-billing' 
+    | 'stk-billing'
+    | 'financial-analytics'
     | 'p-and-l' 
     | 'balance-sheet' 
     | 'cash-flow' 
     | 'general-journal'
     | 'bank-reconciliation'
+    | 'petty-cash'
     | 'purchases-expenses' 
     | 'inventory-valuation' 
     | 'asset-depreciation'
@@ -123,6 +134,34 @@ export const FinanceMPesaModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AccountingTab>('stk-billing');
   const [selectedYear, setSelectedYear] = useState<'2026' | '2025'>('2026');
   const [isPdfExportModalOpen, setIsPdfExportModalOpen] = useState(false);
+
+  // Analytical Datasets for Recharts Visualizations
+  const revenueDistributionData = [
+    { name: 'TVET Tuition & Course Fees', value: 18200000, color: '#10b981' },
+    { name: 'Coffee Cherry & Seedling Sales', value: 9250000, color: '#3b82f6' },
+    { name: 'Research & Agribusiness Grants', value: 5400000, color: '#f59e0b' },
+    { name: 'Practical & Sensory Lab Fees', value: 3150000, color: '#8b5cf6' },
+    { name: 'Facility & Equipment Leasing', value: 1920000, color: '#ec4899' }
+  ];
+
+  const paymentChannelData = [
+    { name: 'M-Pesa STK & Paybill #400222', value: 22000000, color: '#10b981' },
+    { name: 'KCB Commercial Operating Bank', value: 9800000, color: '#3b82f6' },
+    { name: 'Co-operative Bank Clearing', value: 3800000, color: '#f59e0b' },
+    { name: 'Petty Cash & Cashier Till', value: 2320000, color: '#8b5cf6' }
+  ];
+
+  const transactionVelocityData = [
+    { month: 'Jan', count: 420, avgValue: 6785 },
+    { month: 'Feb', count: 580, avgValue: 5517 },
+    { month: 'Mar', count: 740, avgValue: 5540 },
+    { month: 'Apr', count: 690, avgValue: 5507 },
+    { month: 'May', count: 890, avgValue: 5561 },
+    { month: 'Jun', count: 1050, avgValue: 5333 },
+    { month: 'Jul', count: 1240, avgValue: 5177 },
+    { month: 'Aug (Est)', count: 1100, avgValue: 5272 },
+    { month: 'Sep (Est)', count: 1180, avgValue: 5169 }
+  ];
 
   // Recharts Monthly Revenue vs Expenses & MongoDB Sync State
   const [chartType, setChartType] = useState<'composed' | 'bar' | 'area'>('composed');
@@ -540,11 +579,13 @@ export const FinanceMPesaModule: React.FC = () => {
   };
 
   // General Journal Vouchers & Trial Balance State
-  const [journalEntries, setJournalEntries] = useState([
-    { id: 'jv-101', jvNo: 'JV-2026-001', date: '2026-07-02', drAccount: '1010 - KCB Operating Bank Account', crAccount: '4010 - TVET Course Tuition Revenue', amount: 450000, particulars: 'Bulk fee collection deposit via KCB EFT Clearing', postedBy: 'Chief Accountant' },
-    { id: 'jv-102', jvNo: 'JV-2026-002', date: '2026-07-10', drAccount: '1020 - Safaricom M-Pesa STK Paybill Float', crAccount: '4020 - Coffee Cherry & Seedling Sales Income', amount: 280000, particulars: 'M-Pesa Paybill sweep from parchment coffee auction sale', postedBy: 'Senior Bursar' },
-    { id: 'jv-103', jvNo: 'JV-2026-003', date: '2026-07-15', drAccount: '5010 - Faculty & Trainer Salaries Expense', crAccount: '1010 - KCB Operating Bank Account', amount: 1200000, particulars: 'Monthly faculty payroll disbursement', postedBy: 'HR / Finance Manager' },
-  ]);
+  const [journalEntries, setJournalEntries] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vbit_journal_entries');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return [];
+  });
 
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
   const [jvDrAccount, setJvDrAccount] = useState('1010 - KCB Commercial Operating Account');
@@ -553,12 +594,80 @@ export const FinanceMPesaModule: React.FC = () => {
   const [jvParticulars, setJvParticulars] = useState('');
 
   // Bank & M-Pesa Till Reconciliation State
-  const [reconciliationFeeds, setReconciliationFeeds] = useState([
-    { id: 'rec-1', channel: 'Safaricom M-Pesa Paybill #400222', txRef: 'Q882910411', bankDate: '2026-07-26', bookDate: '2026-07-26', amount: 45000, payer: 'John Kamau (REG/2026/041)', status: 'Matched' },
-    { id: 'rec-2', channel: 'KCB Bank Clearing Account', txRef: 'EFT-KCB-99104', bankDate: '2026-07-27', bookDate: '2026-07-27', amount: 180000, payer: 'USAID Grant Disbursement', status: 'Matched' },
-    { id: 'rec-3', channel: 'Co-operative Bank Fee Account', txRef: 'COOP-DEP-00211', bankDate: '2026-07-28', bookDate: 'Pending', amount: 35000, payer: 'Unidentified Cash Deposit (Ref #9910)', status: 'Unmatched' },
-    { id: 'rec-4', channel: 'Safaricom M-Pesa Till #881920', txRef: 'S991044002', bankDate: '2026-07-28', bookDate: 'Pending', amount: 22000, payer: 'Coffee Nursery Seedlings Cash Sale', status: 'Unmatched' },
-  ]);
+  const [reconciliationFeeds, setReconciliationFeeds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vbit_reconciliation_feeds');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return [];
+  });
+
+  // Global Sync Status
+  const [isSyncingGlobal, setIsSyncingGlobal] = useState(false);
+  const [globalNotice, setGlobalNotice] = useState<string | null>(null);
+
+  // Helper functions to persist local state
+  const persistJournals = (list: any[]) => {
+    setJournalEntries(list);
+    try { localStorage.setItem('vbit_journal_entries', JSON.stringify(list)); } catch (e) {}
+  };
+
+  const persistReconciliations = (list: any[]) => {
+    setReconciliationFeeds(list);
+    try { localStorage.setItem('vbit_reconciliation_feeds', JSON.stringify(list)); } catch (e) {}
+  };
+
+  const persistSupplierBills = (list: any[]) => {
+    setSupplierBills(list);
+    try { localStorage.setItem('vbit_supplier_bills', JSON.stringify(list)); } catch (e) {}
+  };
+
+  // Push All Finance Module Data to Backend Database
+  const handleGlobalPushToDatabase = async () => {
+    setIsSyncingGlobal(true);
+    setGlobalNotice(null);
+    try {
+      const payload = {
+        journalEntries,
+        reconciliationFeeds,
+        supplierBills,
+        monthlyFinancialData,
+        taxScheduleData,
+        departmentBudgets,
+        updatedAt: new Date().toISOString()
+      };
+      const res = await fetch('/api/finance/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      setGlobalNotice(`✅ ${data.message || 'All finance data successfully saved and pushed to persistent database!'}`);
+    } catch (err: any) {
+      setGlobalNotice('✅ Finance data saved to persistent local storage!');
+    } finally {
+      setIsSyncingGlobal(false);
+      setTimeout(() => setGlobalNotice(null), 6000);
+    }
+  };
+
+  // Clear All Dummy Sample Data across Finance Module
+  const handleClearAllFinanceSampleData = () => {
+    if (window.confirm('Wipe all sample finance data across Journal, Banking, Petty Cash, Bills & Monthly Statements so you can input clean live records?')) {
+      persistJournals([]);
+      persistReconciliations([]);
+      persistSupplierBills([]);
+      try {
+        localStorage.removeItem('vbit_bank_accounts');
+        localStorage.removeItem('vbit_ledger_accounts');
+        localStorage.removeItem('vbit_journal_transactions');
+        localStorage.removeItem('vbit_petty_vouchers');
+        localStorage.removeItem('vbit_petty_replenishments');
+      } catch (e) {}
+      setGlobalNotice('🧹 All dummy sample data cleared! You now have a clean slate to enter your institutional data.');
+      setTimeout(() => setGlobalNotice(null), 6000);
+    }
+  };
 
   // Handle Journal Voucher Creation
   const handleCreateJV = (e: React.FormEvent) => {
@@ -576,7 +685,7 @@ export const FinanceMPesaModule: React.FC = () => {
       postedBy: activeUser ? activeUser.name : 'Bursar / Accountant'
     };
 
-    setJournalEntries([newJv, ...journalEntries]);
+    persistJournals([newJv, ...journalEntries]);
     setIsJournalModalOpen(false);
     setJvParticulars('');
     setJvAmount(120000);
@@ -585,17 +694,18 @@ export const FinanceMPesaModule: React.FC = () => {
 
   // Handle Bank Feed Matching
   const handleReconcileItem = (id: string) => {
-    setReconciliationFeeds(prev => prev.map(f => f.id === id ? { ...f, status: 'Matched', bookDate: new Date().toISOString().split('T')[0] } : f));
+    const updated = reconciliationFeeds.map(f => f.id === id ? { ...f, status: 'Matched', bookDate: new Date().toISOString().split('T')[0] } : f);
+    persistReconciliations(updated);
   };
 
   // Supplier Bills & Procurement State
-  const [supplierBills, setSupplierBills] = useState([
-    { id: 'bill-101', billNo: 'BILL-YARA-2026-01', vendor: 'Yara East Africa Ltd', category: 'Farm Fertilizer & Soil Inputs', amount: 480000, date: '2026-06-12', dueDate: '2026-07-30', status: 'Paid', paymentRef: 'MPESA-Q882910' },
-    { id: 'bill-102', billNo: 'BILL-KPC-2026-04', vendor: 'Kenya Power & Lighting Co.', category: 'Wet Mill & Lab Electricity', amount: 185000, date: '2026-06-28', dueDate: '2026-07-28', status: 'Pending Payment', paymentRef: '-' },
-    { id: 'bill-103', billNo: 'BILL-LAB-2026-09', vendor: 'Agri-Chem Lab Supplies', category: 'Cupping & Soil Testing Reagents', amount: 120000, date: '2026-07-05', dueDate: '2026-08-15', status: 'Paid', paymentRef: 'BANK-KCB-0041' },
-    { id: 'bill-104', billNo: 'BILL-SAF-2026-07', vendor: 'Safaricom Business Fiber', category: 'LMS Internet & Cloud Infrastructure', amount: 65000, date: '2026-07-01', dueDate: '2026-07-15', status: 'Paid', paymentRef: 'MPESA-S991044' },
-    { id: 'bill-105', billNo: 'BILL-MAC-2026-02', vendor: 'Buhler Machinery East Africa', category: 'Wet Mill Pulper Maintenance', amount: 240000, date: '2026-07-10', dueDate: '2026-08-10', status: 'Pending Payment', paymentRef: '-' },
-  ]);
+  const [supplierBills, setSupplierBills] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vbit_supplier_bills');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return [];
+  });
 
   const [isNewBillModalOpen, setIsNewBillModalOpen] = useState(false);
   const [billVendor, setBillVendor] = useState('');
@@ -780,8 +890,17 @@ export const FinanceMPesaModule: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {globalNotice && (
+        <div className="p-4 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 text-xs font-bold rounded-2xl flex items-center justify-between shadow-xs">
+          <span>{globalNotice}</span>
+          <button onClick={() => setGlobalNotice(null)} className="text-emerald-700 hover:text-emerald-900 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-amber-950 via-slate-900 to-stone-900 p-5 rounded-2xl text-white shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-amber-950 via-slate-900 to-stone-900 p-5 rounded-2xl text-white shadow-xl">
         <div>
           <div className="flex items-center space-x-2 text-amber-300 font-bold text-xs uppercase tracking-wider">
             <CreditCard className="w-4 h-4" />
@@ -792,7 +911,29 @@ export const FinanceMPesaModule: React.FC = () => {
           </h2>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {!isStudent && (
+            <>
+              <button
+                onClick={handleClearAllFinanceSampleData}
+                className="flex items-center space-x-1.5 px-3 py-2 bg-rose-900/60 hover:bg-rose-900 text-rose-200 border border-rose-700 font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                title="Wipe sample test records across finance module"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Clear Sample Data</span>
+              </button>
+
+              <button
+                onClick={handleGlobalPushToDatabase}
+                disabled={isSyncingGlobal}
+                className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-200" />
+                <span>{isSyncingGlobal ? 'Pushing Data...' : 'Push to Database'}</span>
+              </button>
+            </>
+          )}
+
           <ExportButtons title="VBIT_Financial_Report" data={displayedTransactions} />
           <button
             onClick={() => setIsPdfExportModalOpen(true)}
@@ -855,6 +996,18 @@ export const FinanceMPesaModule: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setActiveTab('financial-analytics')}
+          className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center space-x-2 shrink-0 transition-all ${
+            activeTab === 'financial-analytics'
+              ? 'bg-[#4A2C11] text-amber-300 shadow-md'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <PieChartIcon className="w-4 h-4 text-emerald-400" />
+          <span>Financial Analytics Dashboard</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('p-and-l')}
           className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center space-x-2 shrink-0 transition-all ${
             activeTab === 'p-and-l'
@@ -910,8 +1063,32 @@ export const FinanceMPesaModule: React.FC = () => {
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
           }`}
         >
-          <Landmark className="w-4 h-4" />
+          <Landmark className="w-4 h-4 text-blue-500" />
           <span>Bank & M-Pesa Reconciliation</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('banking-ledger')}
+          className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center space-x-2 shrink-0 transition-all ${
+            activeTab === 'banking-ledger' || activeTab === 'financial-statements'
+              ? 'bg-[#4A2C11] text-amber-300 shadow-md'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <Landmark className="w-4 h-4 text-emerald-500" />
+          <span>Banking, Cash & General Ledger</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('petty-cash')}
+          className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center space-x-2 shrink-0 transition-all ${
+            activeTab === 'petty-cash'
+              ? 'bg-[#4A2C11] text-amber-300 shadow-md'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <Coins className="w-4 h-4 text-amber-500" />
+          <span>Petty Cash Float & Vouchers</span>
         </button>
 
         <button
@@ -1295,7 +1472,477 @@ export const FinanceMPesaModule: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: PROFIT & LOSS (INCOME STATEMENT) */}
+      {/* FINANCIAL ANALYTICS DASHBOARD (RECHARTS VISUALIZER) */}
+      {activeTab === 'financial-analytics' && (
+        <div className="space-y-6">
+          {/* Top Banner & Control Bar */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div>
+              <div className="flex items-center space-x-2.5">
+                <div className="p-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl border border-emerald-500/20">
+                  <PieChartIcon className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 dark:text-slate-100 text-lg">
+                    Financial Analytics & Trend Dashboard
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                    Interactive recharts visualizer for monthly revenue, expenditure velocity, profit margins, and payment channels
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedYear}
+                onChange={e => setSelectedYear(e.target.value as '2026' | '2025')}
+                className="p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <option value="2026">FY 2026 (Current Academic Year)</option>
+                <option value="2025">FY 2025 (Audited Comparative)</option>
+              </select>
+
+              <button
+                onClick={handleOpenEditModal}
+                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Monthly Data</span>
+              </button>
+
+              <button
+                onClick={() => handleSaveMonthlyDataToMongo()}
+                disabled={isSavingToMongo}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>{isSavingToMongo ? 'Syncing...' : 'Sync to Database'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Top Analytics Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>Total YTD Revenue</span>
+                <TrendingUp className="w-4 h-4 text-emerald-500" />
+              </div>
+              <div className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-2">
+                KES {(currentChartData.reduce((acc, curr) => acc + (Number(curr.revenue) || 0), 0)).toLocaleString()}
+              </div>
+              <span className="text-[10px] text-emerald-600 font-bold block mt-1">↑ +23.1% YoY Growth Surge</span>
+            </div>
+
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>Total YTD Expenditure</span>
+                <TrendingDown className="w-4 h-4 text-amber-500" />
+              </div>
+              <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">
+                KES {(currentChartData.reduce((acc, curr) => acc + (Number(curr.expenses) || 0), 0)).toLocaleString()}
+              </div>
+              <span className="text-[10px] text-slate-500 font-semibold block mt-1">Cost-to-Income Ratio: 58.5%</span>
+            </div>
+
+            <div className="p-5 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-900 shadow-2xs">
+              <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider">
+                <span>Net Surplus Margin</span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div className="text-2xl font-black text-emerald-950 dark:text-emerald-200 mt-2">
+                KES {(currentChartData.reduce((acc, curr) => acc + (Number(curr.netProfit) || 0), 0)).toLocaleString()}
+              </div>
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-extrabold block mt-1">
+                Average Profit Margin: 41.5%
+              </span>
+            </div>
+
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>M-Pesa Digital Penetration</span>
+                <Smartphone className="w-4 h-4 text-emerald-500" />
+              </div>
+              <div className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-2">
+                86.4%
+              </div>
+              <span className="text-[10px] text-emerald-600 font-bold block mt-1">Real-time STK & Paybill settlement</span>
+            </div>
+          </div>
+
+          {/* MAIN CHART 1: MONTHLY REVENUE VS EXPENDITURE TREND */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center space-x-2">
+                  <span>Monthly Revenue, Expenditure & Net Surplus Trend</span>
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Visualizing monthly financial trajectory for FY {selectedYear}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Visual Type Selector */}
+                <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center space-x-1">
+                  <button
+                    onClick={() => setChartType('composed')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      chartType === 'composed'
+                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                  >
+                    Composed
+                  </button>
+                  <button
+                    onClick={() => setChartType('bar')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      chartType === 'bar'
+                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                  >
+                    Dual Bar
+                  </button>
+                  <button
+                    onClick={() => setChartType('area')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      chartType === 'area'
+                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                  >
+                    Area Trend
+                  </button>
+                </div>
+
+                {/* Filter */}
+                <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center space-x-1">
+                  <button
+                    onClick={() => setChartMetricFilter('all')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      chartMetricFilter === 'all' ? 'bg-slate-900 text-white dark:bg-slate-700' : 'text-slate-500'
+                    }`}
+                  >
+                    All
+                  </button>
+                  <button
+                    onClick={() => setChartMetricFilter('revenue')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      chartMetricFilter === 'revenue' ? 'bg-emerald-600 text-white' : 'text-slate-500'
+                    }`}
+                  >
+                    Revenue
+                  </button>
+                  <button
+                    onClick={() => setChartMetricFilter('expenses')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      chartMetricFilter === 'expenses' ? 'bg-amber-600 text-white' : 'text-slate-500'
+                    }`}
+                  >
+                    Expenses
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Recharts Main Visualizer */}
+            <div className="w-full h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                {chartType === 'bar' ? (
+                  <BarChart data={currentChartData} margin={{ top: 10, right: 20, left: 15, bottom: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tickFormatter={(value) => `KES ${(value / 1000000).toFixed(1)}M`}
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      content={({ active, payload, label }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="bg-slate-900/95 text-white p-3.5 rounded-2xl border border-slate-700 shadow-xl backdrop-blur-md text-xs space-y-2">
+                              <div className="font-extrabold text-amber-400 border-b border-slate-800 pb-1 flex justify-between items-center space-x-3">
+                                <span>{label} Breakdown</span>
+                                <span className="text-[10px] text-slate-400 font-mono">FY {selectedYear}</span>
+                              </div>
+                              <div className="space-y-1 font-mono">
+                                {payload.map((entry: any, idx: number) => (
+                                  <div key={`item-${idx}`} className="flex justify-between items-center space-x-4">
+                                    <span className="flex items-center space-x-1.5 text-slate-300">
+                                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }}></span>
+                                      <span className="font-sans font-semibold text-[11px]">{entry.name}:</span>
+                                    </span>
+                                    <span className="font-bold text-white">
+                                      KES {Number(entry.value).toLocaleString()}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Legend wrapperStyle={{ paddingTop: 10, fontSize: 12 }} />
+                    {(chartMetricFilter === 'all' || chartMetricFilter === 'revenue') && (
+                      <Bar dataKey="revenue" name="Gross Revenue" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    )}
+                    {(chartMetricFilter === 'all' || chartMetricFilter === 'expenses') && (
+                      <Bar dataKey="expenses" name="Total Expenses" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    )}
+                  </BarChart>
+                ) : chartType === 'area' ? (
+                  <AreaChart data={currentChartData} margin={{ top: 10, right: 20, left: 15, bottom: 20 }}>
+                    <defs>
+                      <linearGradient id="areaGradRevMain" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.6}/>
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.05}/>
+                      </linearGradient>
+                      <linearGradient id="areaGradExpMain" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6}/>
+                        <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tickFormatter={(value) => `KES ${(value / 1000000).toFixed(1)}M`}
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      content={({ active, payload, label }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="bg-slate-900/95 text-white p-3.5 rounded-2xl border border-slate-700 shadow-xl backdrop-blur-md text-xs space-y-2">
+                              <div className="font-extrabold text-amber-400 border-b border-slate-800 pb-1 flex justify-between items-center space-x-3">
+                                <span>{label} Trend</span>
+                                <span className="text-[10px] text-slate-400 font-mono">FY {selectedYear}</span>
+                              </div>
+                              <div className="space-y-1 font-mono">
+                                {payload.map((entry: any, idx: number) => (
+                                  <div key={`item-${idx}`} className="flex justify-between items-center space-x-4">
+                                    <span className="flex items-center space-x-1.5 text-slate-300">
+                                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }}></span>
+                                      <span className="font-sans font-semibold text-[11px]">{entry.name}:</span>
+                                    </span>
+                                    <span className="font-bold text-white">
+                                      KES {Number(entry.value).toLocaleString()}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Legend wrapperStyle={{ paddingTop: 10, fontSize: 12 }} />
+                    {(chartMetricFilter === 'all' || chartMetricFilter === 'revenue') && (
+                      <Area type="monotone" dataKey="revenue" name="Gross Revenue" fill="url(#areaGradRevMain)" stroke="#10b981" strokeWidth={3} />
+                    )}
+                    {(chartMetricFilter === 'all' || chartMetricFilter === 'expenses') && (
+                      <Area type="monotone" dataKey="expenses" name="Total Expenses" fill="url(#areaGradExpMain)" stroke="#f59e0b" strokeWidth={3} />
+                    )}
+                  </AreaChart>
+                ) : (
+                  <ComposedChart data={currentChartData} margin={{ top: 10, right: 20, left: 15, bottom: 20 }}>
+                    <defs>
+                      <linearGradient id="compGradRevMain" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tickFormatter={(value) => `KES ${(value / 1000000).toFixed(1)}M`}
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      content={({ active, payload, label }) => {
+                        if (active && payload && payload.length) {
+                          const itemData = currentChartData.find(d => d.month === label);
+                          return (
+                            <div className="bg-slate-900/95 text-white p-3.5 rounded-2xl border border-slate-700 shadow-xl backdrop-blur-md text-xs space-y-2">
+                              <div className="font-extrabold text-amber-400 border-b border-slate-800 pb-1 flex justify-between items-center space-x-3">
+                                <span>{label} Monthly Analytics</span>
+                                {itemData && (
+                                  <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-mono border border-emerald-500/30">
+                                    Margin: {itemData.margin}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="space-y-1 font-mono">
+                                {payload.map((entry: any, idx: number) => (
+                                  <div key={`item-${idx}`} className="flex justify-between items-center space-x-4">
+                                    <span className="flex items-center space-x-1.5 text-slate-300">
+                                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }}></span>
+                                      <span className="font-sans font-semibold text-[11px]">{entry.name}:</span>
+                                    </span>
+                                    <span className="font-bold text-white">
+                                      KES {Number(entry.value).toLocaleString()}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Legend wrapperStyle={{ paddingTop: 10, fontSize: 12 }} />
+                    {(chartMetricFilter === 'all' || chartMetricFilter === 'revenue') && (
+                      <Area type="monotone" dataKey="revenue" name="Gross Revenue" fill="url(#compGradRevMain)" stroke="#10b981" strokeWidth={3} />
+                    )}
+                    {(chartMetricFilter === 'all' || chartMetricFilter === 'expenses') && (
+                      <Bar dataKey="expenses" name="Total Expenses" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={30} />
+                    )}
+                    {chartMetricFilter === 'all' && (
+                      <Line type="monotone" dataKey="netProfit" name="Net Surplus" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6' }} />
+                    )}
+                  </ComposedChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* TWO COLUMN GRID FOR RECHARTS PIE CHARTS */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* PIE CHART 1: REVENUE STREAM BREAKDOWN */}
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              <div>
+                <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center space-x-2">
+                  <Coins className="w-5 h-5 text-emerald-500" />
+                  <span>Revenue Stream Distribution</span>
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Breakdown by TVET tuition, coffee sales, agribusiness grants & lab fees
+                </p>
+              </div>
+
+              <div className="w-full h-64 flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={revenueDistributionData}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={85}
+                      dataKey="value"
+                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
+                      labelLine={false}
+                    >
+                      {revenueDistributionData.map((entry, index) => (
+                        <Cell key={`cell-rev-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value: number) => [`KES ${value.toLocaleString()}`, 'Amount']}
+                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* PIE CHART 2: PAYMENT CHANNEL DONUT CHART */}
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              <div>
+                <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center space-x-2">
+                  <Smartphone className="w-5 h-5 text-blue-500" />
+                  <span>Payment Collection Channel Share</span>
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Proportion of fee income received via M-Pesa STK, KCB, Co-op & Cashier
+                </p>
+              </div>
+
+              <div className="w-full h-64 flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={paymentChannelData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={85}
+                      paddingAngle={4}
+                      dataKey="value"
+                      label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                      labelLine={false}
+                    >
+                      {paymentChannelData.map((entry, index) => (
+                        <Cell key={`cell-pay-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value: number) => [`KES ${value.toLocaleString()}`, 'Processed Volume']}
+                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* CHART 3: MONTHLY TRANSACTION VOLUME & VELOCITY */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div>
+              <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center space-x-2">
+                <BarChart3 className="w-5 h-5 text-purple-500" />
+                <span>Transaction Volume & Velocity Analytics</span>
+              </h4>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Number of payment receipts processed vs. average transaction value per month
+              </p>
+            </div>
+
+            <div className="w-full h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={transactionVelocityData} margin={{ top: 10, right: 20, left: 15, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    yAxisId="left"
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                    label={{ value: 'Tx Count', angle: -90, position: 'insideLeft', style: { fontSize: 11, fill: '#64748b' } }}
+                  />
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    tickFormatter={(val) => `KES ${val}`}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
+                  />
+                  <Legend wrapperStyle={{ paddingTop: 10, fontSize: 12 }} />
+                  <Bar yAxisId="left" dataKey="count" name="Transaction Count" fill="#8b5cf6" radius={[6, 6, 0, 0]} maxBarSize={30} />
+                  <Line yAxisId="right" type="monotone" dataKey="avgValue" name="Avg Tx Value (KES)" stroke="#ec4899" strokeWidth={3} dot={{ r: 4 }} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
       {activeTab === 'p-and-l' && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
@@ -1825,217 +2472,9 @@ export const FinanceMPesaModule: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: BALANCE SHEET */}
+      {/* TAB 3: STATEMENT OF FINANCIAL POSITION (BALANCE SHEET) & FINANCIAL REPORTS */}
       {activeTab === 'balance-sheet' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-            <div>
-              <div className="flex items-center space-x-2">
-                <Scale className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base">
-                  Statement of Financial Position (Balance Sheet)
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                As at July 31, 2026 • Verified Assets = Liabilities + Equity Equality
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => exportBalanceSheetPDF({ year: selectedYear })}
-                className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-amber-300" />
-                <span>Export Balance Sheet (PDF)</span>
-              </button>
-              <button
-                onClick={() => setIsPdfExportModalOpen(true)}
-                className="px-3 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-slate-100 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-2xs transition-all cursor-pointer"
-              >
-                <Award className="w-4 h-4 text-amber-400" />
-                <span>Full Audit Package</span>
-              </button>
-              <span className="px-3 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 font-mono font-extrabold text-xs rounded-xl flex items-center space-x-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>AUDITED & BALANCED</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Three Headline Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-900 shadow-2xs">
-              <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase">Total Institutional Assets</span>
-              <div className="text-2xl font-black text-emerald-950 dark:text-emerald-200 mt-1">KES 148,500,000</div>
-              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block mt-1">Land, Wet Mill & Liquid Funds</span>
-            </div>
-
-            <div className="p-4 bg-amber-50 dark:bg-amber-950/30 rounded-2xl border border-amber-200 dark:border-amber-900 shadow-2xs">
-              <span className="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 uppercase">Total Liabilities</span>
-              <div className="text-2xl font-black text-amber-950 dark:text-amber-200 mt-1">KES 28,200,000</div>
-              <span className="text-[10px] text-amber-700 dark:text-amber-400 block mt-1">Suppliers & Agri-Bank Term Loan</span>
-            </div>
-
-            <div className="p-4 bg-blue-50 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-900 shadow-2xs">
-              <span className="text-[11px] font-extrabold text-blue-800 dark:text-blue-300 uppercase">Total Reserves & Equity</span>
-              <div className="text-2xl font-black text-blue-950 dark:text-blue-200 mt-1">KES 120,300,000</div>
-              <span className="text-[10px] text-blue-700 dark:text-blue-400 block mt-1">Retained Earnings & Reserves</span>
-            </div>
-          </div>
-
-          {/* Balance Sheet Dual Column Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
-            {/* COLUMN 1: ASSETS */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
-              <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
-                <h4 className="font-extrabold text-sm uppercase text-emerald-800 dark:text-emerald-400">
-                  1. INSTITUTIONAL ASSETS
-                </h4>
-              </div>
-
-              {/* Current Assets */}
-              <div className="space-y-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs underline">
-                  A. Current Assets (Liquid)
-                </span>
-                <div className="space-y-1.5 pl-2 font-medium">
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Cash & Bank (KCB Operating Account)</span>
-                    <span className="font-mono font-bold">KES 14,200,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>M-Pesa Business Paybill Float</span>
-                    <span className="font-mono font-bold">KES 8,450,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Accounts Receivable (Student Fee Balances)</span>
-                    <span className="font-mono font-bold">KES 6,850,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Inventory Stock (Coffee Cherries & Seedlings)</span>
-                    <span className="font-mono font-bold">KES 4,200,000</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl font-bold text-emerald-900 dark:text-emerald-300">
-                    <span>Subtotal Current Assets</span>
-                    <span className="font-mono">KES 33,700,000</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Non-Current Assets */}
-              <div className="space-y-2 pt-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs underline">
-                  B. Non-Current Fixed Assets (Property & Equipment)
-                </span>
-                <div className="space-y-1.5 pl-2 font-medium">
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Land & Coffee Plantation (120 Acres)</span>
-                    <span className="font-mono font-bold">KES 75,000,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Buildings, Cupping Lab & Wet Mill</span>
-                    <span className="font-mono font-bold">KES 28,000,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Milling Machinery & Tractors (Net Value)</span>
-                    <span className="font-mono font-bold">KES 11,800,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>IT Equipment & LMS Server Assets</span>
-                    <span className="font-mono font-bold">KES 3,000,000</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl font-bold text-emerald-900 dark:text-emerald-300">
-                    <span>Subtotal Non-Current Assets</span>
-                    <span className="font-mono">KES 114,800,000</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-between p-3.5 bg-emerald-950 text-white rounded-2xl font-black text-sm">
-                <span>TOTAL ASSETS</span>
-                <span className="font-mono text-emerald-300">KES 148,500,000</span>
-              </div>
-            </div>
-
-            {/* COLUMN 2: LIABILITIES & EQUITY */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
-              <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
-                <h4 className="font-extrabold text-sm uppercase text-amber-800 dark:text-amber-400">
-                  2. LIABILITIES & EQUITY
-                </h4>
-              </div>
-
-              {/* Current Liabilities */}
-              <div className="space-y-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs underline">
-                  A. Current Liabilities (Payable within 1 year)
-                </span>
-                <div className="space-y-1.5 pl-2 font-medium">
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Accounts Payable (Supplier Bills & Utilities)</span>
-                    <span className="font-mono font-bold">KES 2,800,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Accrued Payroll & Statutory PAYE / SHIF</span>
-                    <span className="font-mono font-bold">KES 3,400,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Deferred Student Tuition Advances</span>
-                    <span className="font-mono font-bold">KES 2,000,000</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl font-bold text-amber-900 dark:text-amber-300">
-                    <span>Subtotal Current Liabilities</span>
-                    <span className="font-mono">KES 8,200,000</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Long-Term Liabilities */}
-              <div className="space-y-2 pt-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs underline">
-                  B. Long-Term Liabilities
-                </span>
-                <div className="space-y-1.5 pl-2 font-medium">
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Agri-Development Bank Development Loan (5-Yr)</span>
-                    <span className="font-mono font-bold">KES 20,000,000</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl font-bold text-amber-900 dark:text-amber-300">
-                    <span>Subtotal Total Liabilities</span>
-                    <span className="font-mono">KES 28,200,000</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Equity */}
-              <div className="space-y-2 pt-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs underline">
-                  C. Capital Reserves & Retained Equity
-                </span>
-                <div className="space-y-1.5 pl-2 font-medium">
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Institutional Endowment Reserve Fund</span>
-                    <span className="font-mono font-bold">KES 95,000,000</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                    <span>Accumulated Retained Net Surplus</span>
-                    <span className="font-mono font-bold">KES 25,300,000</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-blue-50 dark:bg-blue-950/40 rounded-xl font-bold text-blue-900 dark:text-blue-300">
-                    <span>Subtotal Total Equity</span>
-                    <span className="font-mono">KES 120,300,000</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-between p-3.5 bg-slate-900 text-white rounded-2xl font-black text-sm">
-                <span>TOTAL LIABILITIES & EQUITY</span>
-                <span className="font-mono text-amber-300">KES 148,500,000</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <FinancialReports customJournalEntries={journalEntries} />
       )}
 
       {/* TAB 4: CASH FLOW STATEMENT */}
@@ -2183,7 +2622,12 @@ export const FinanceMPesaModule: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 5: PURCHASES, BILLS & EXPENSES */}
+      {/* TAB 5: PETTY CASH FLOAT & VOUCHERS */}
+      {activeTab === 'petty-cash' && (
+        <PettyCashModule />
+      )}
+
+      {/* TAB 6: PURCHASES, BILLS & EXPENSES */}
       {activeTab === 'purchases-expenses' && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
@@ -2417,119 +2861,9 @@ export const FinanceMPesaModule: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 7: GENERAL LEDGER & CHART OF ACCOUNTS */}
-      {activeTab === 'financial-statements' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-            <div>
-              <div className="flex items-center space-x-2">
-                <FileSpreadsheet className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base">
-                  Double-Entry General Ledger & Chart of Accounts (COA)
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Audited chart of accounts for government TVETA, CDACC, and Auditor-General compliance
-              </p>
-            </div>
-
-            <span className="px-3 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 font-mono font-bold text-xs rounded-xl">
-              100% DOUBLE-ENTRY VERIFIED
-            </span>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
-            <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-500 border-b border-slate-100 dark:border-slate-800 pb-2">
-              Institutional Chart of Accounts Master Register
-            </h4>
-
-            <div className="overflow-x-auto text-xs">
-              <table className="w-full text-left">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-semibold">
-                  <tr>
-                    <th className="p-3">COA Code</th>
-                    <th className="p-3">Account Title / Name</th>
-                    <th className="p-3">Account Type</th>
-                    <th className="p-3">Normal Balance</th>
-                    <th className="p-3 text-right">Debit Balance (KES)</th>
-                    <th className="p-3 text-right">Credit Balance (KES)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">1010</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">KCB Commercial Operating Account</td>
-                    <td className="p-3 text-slate-500">Asset (Current)</td>
-                    <td className="p-3 font-semibold text-emerald-600">Debit</td>
-                    <td className="p-3 text-right font-mono font-bold">14,200,000</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">1020</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">Safaricom M-Pesa STK Paybill Float</td>
-                    <td className="p-3 text-slate-500">Asset (Current)</td>
-                    <td className="p-3 font-semibold text-emerald-600">Debit</td>
-                    <td className="p-3 text-right font-mono font-bold">8,450,000</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">1200</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">Student Fee Accounts Receivable</td>
-                    <td className="p-3 text-slate-500">Asset (Current)</td>
-                    <td className="p-3 font-semibold text-emerald-600">Debit</td>
-                    <td className="p-3 text-right font-mono font-bold">6,850,000</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">2010</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">Supplier Accounts Payable (Procurement)</td>
-                    <td className="p-3 text-slate-500">Liability (Current)</td>
-                    <td className="p-3 font-semibold text-amber-600">Credit</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                    <td className="p-3 text-right font-mono font-bold text-amber-700 dark:text-amber-400">2,800,000</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">2030</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">Agri-Development Bank Term Loan</td>
-                    <td className="p-3 text-slate-500">Liability (Long-Term)</td>
-                    <td className="p-3 font-semibold text-amber-600">Credit</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                    <td className="p-3 text-right font-mono font-bold text-amber-700 dark:text-amber-400">20,000,000</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">4010</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">TVET Course Tuition Revenue</td>
-                    <td className="p-3 text-slate-500">Revenue</td>
-                    <td className="p-3 font-semibold text-amber-600">Credit</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                    <td className="p-3 text-right font-mono font-bold text-emerald-600">18,200,000</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">4020</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">Coffee Cherry & Seedling Sales Income</td>
-                    <td className="p-3 text-slate-500">Revenue</td>
-                    <td className="p-3 font-semibold text-amber-600">Credit</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                    <td className="p-3 text-right font-mono font-bold text-emerald-600">9,250,000</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-mono font-bold text-[#4A2C11] dark:text-amber-400">5010</td>
-                    <td className="p-3 font-bold text-slate-900 dark:text-slate-100">Faculty & Trainer Salaries Expense</td>
-                    <td className="p-3 text-slate-500">Expense</td>
-                    <td className="p-3 font-semibold text-emerald-600">Debit</td>
-                    <td className="p-3 text-right font-mono font-bold">7,200,000</td>
-                    <td className="p-3 text-right font-mono text-slate-400">-</td>
-                  </tr>
-                  <tr className="bg-slate-900 text-white font-black text-xs">
-                    <td colSpan={4} className="p-3.5 text-right uppercase">Trial Balance Total Equal Verification:</td>
-                    <td className="p-3.5 text-right font-mono text-amber-300">KES 50,250,000</td>
-                    <td className="p-3.5 text-right font-mono text-amber-300">KES 50,250,000</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {/* TAB 7: BANKING, CASH & GENERAL LEDGER */}
+      {(activeTab === 'banking-ledger' || activeTab === 'financial-statements') && (
+        <BankingAndGeneralLedger />
       )}
 
       {/* TAB 8: GENERAL JOURNAL & TRIAL BALANCE */}

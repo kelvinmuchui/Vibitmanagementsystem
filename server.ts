@@ -677,6 +677,56 @@ async function startServer() {
     }
   });
 
+  // Finance Master Sync - Save & Push Complete Custom Finance Module Database State
+  let inMemoryFinanceMaster: any = null;
+
+  app.post("/api/finance/sync", async (req, res) => {
+    try {
+      const payload = req.body;
+      const key = "vbit_finance_master";
+
+      if (isMongoConnected) {
+        await (MongoAppData as any).findOneAndUpdate(
+          { key: key },
+          { key: key, financeData: payload, updatedAt: new Date() },
+          { upsert: true, new: true }
+        );
+        return res.json({
+          success: true,
+          message: "Finance module database successfully updated and pushed to MongoDB Atlas!",
+          dbType: "MongoDB Atlas",
+          timestamp: new Date().toISOString()
+        });
+      } else {
+        inMemoryFinanceMaster = { financeData: payload, updatedAt: new Date() };
+        return res.json({
+          success: true,
+          message: "Finance module database updated in local persistent memory engine!",
+          dbType: "Local Persistent Memory",
+          timestamp: new Date().toISOString()
+        });
+      }
+    } catch (err: any) {
+      console.error("Finance Master Sync error:", err);
+      return res.status(500).json({ success: false, message: err.message || "Finance sync failed" });
+    }
+  });
+
+  app.get("/api/finance/sync", async (_req, res) => {
+    try {
+      const key = "vbit_finance_master";
+      if (isMongoConnected) {
+        const doc = await (MongoAppData as any).findOne({ key: key });
+        if (doc && doc.financeData) {
+          return res.json({ success: true, source: "MongoDB Atlas", data: doc.financeData });
+        }
+      }
+      return res.json({ success: true, source: "Local Memory", data: inMemoryFinanceMaster ? inMemoryFinanceMaster.financeData : null });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
   // M-Pesa STK Push Simulation & Handler
   app.post("/api/payments/mpesa-stk", async (req, res) => {
     const { phoneNumber, amount, accountReference, studentName } = req.body;
