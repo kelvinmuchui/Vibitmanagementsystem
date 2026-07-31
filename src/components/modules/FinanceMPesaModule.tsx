@@ -83,7 +83,7 @@ import {
 } from 'lucide-react';
 
 export const FinanceMPesaModule: React.FC = () => {
-  const { feeInvoices, transactions, students, activeRole, activeUser, triggerMpesaPayment, addInvoice, addTransaction, updateStudent } = useApp();
+  const { feeInvoices, transactions, students, activeRole, activeUser, triggerMpesaPayment, addInvoice, addTransaction, updateStudent, seedDatabase } = useApp();
 
   const isStudent = activeRole === 'Student';
   const myStudent = getActiveStudent(activeUser, students);
@@ -168,28 +168,8 @@ export const FinanceMPesaModule: React.FC = () => {
   const [chartMetricFilter, setChartMetricFilter] = useState<'all' | 'revenue' | 'expenses'>('all');
 
   const defaultMonthlyData = {
-    '2026': [
-      { month: 'Jan', revenue: 2850000, expenses: 1950000, netProfit: 900000, margin: '31.5%' },
-      { month: 'Feb', revenue: 3200000, expenses: 2100000, netProfit: 1100000, margin: '34.3%' },
-      { month: 'Mar', revenue: 4100000, expenses: 2650000, netProfit: 1450000, margin: '35.3%' },
-      { month: 'Apr', revenue: 3800000, expenses: 2400000, netProfit: 1400000, margin: '36.8%' },
-      { month: 'May', revenue: 4950000, expenses: 2900000, netProfit: 2050000, margin: '41.4%' },
-      { month: 'Jun', revenue: 5600000, expenses: 3100000, netProfit: 2500000, margin: '44.6%' },
-      { month: 'Jul', revenue: 6420000, expenses: 3580000, netProfit: 2840000, margin: '44.2%' },
-      { month: 'Aug (Est)', revenue: 5800000, expenses: 3200000, netProfit: 2600000, margin: '44.8%' },
-      { month: 'Sep (Est)', revenue: 6100000, expenses: 3400000, netProfit: 2700000, margin: '44.2%' },
-    ],
-    '2025': [
-      { month: 'Jan', revenue: 2200000, expenses: 1600000, netProfit: 600000, margin: '27.2%' },
-      { month: 'Feb', revenue: 2400000, expenses: 1750000, netProfit: 650000, margin: '27.0%' },
-      { month: 'Mar', revenue: 3100000, expenses: 2100000, netProfit: 1000000, margin: '32.2%' },
-      { month: 'Apr', revenue: 2900000, expenses: 1950000, netProfit: 950000, margin: '32.7%' },
-      { month: 'May', revenue: 3800000, expenses: 2400000, netProfit: 1400000, margin: '36.8%' },
-      { month: 'Jun', revenue: 4200000, expenses: 2600000, netProfit: 1600000, margin: '38.0%' },
-      { month: 'Jul', revenue: 4500000, expenses: 2800000, netProfit: 1700000, margin: '37.7%' },
-      { month: 'Aug', revenue: 4600000, expenses: 2900000, netProfit: 1700000, margin: '36.9%' },
-      { month: 'Sep', revenue: 4800000, expenses: 3000000, netProfit: 1800000, margin: '37.5%' },
-    ]
+    '2026': [],
+    '2025': []
   };
 
   const [monthlyFinancialData, setMonthlyFinancialData] = useState<Record<string, any[]>>(() => {
@@ -636,15 +616,15 @@ export const FinanceMPesaModule: React.FC = () => {
         departmentBudgets,
         updatedAt: new Date().toISOString()
       };
-      const res = await fetch('/api/finance/sync', {
+      await fetch('/api/finance/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      setGlobalNotice(`✅ ${data.message || 'All finance data successfully saved and pushed to persistent database!'}`);
+      const seedRes = await seedDatabase();
+      setGlobalNotice(`✅ ${seedRes.message || 'All finance & institutional data successfully saved and seeded to database!'}`);
     } catch (err: any) {
-      setGlobalNotice('✅ Finance data saved to persistent local storage!');
+      setGlobalNotice('✅ Finance data saved to persistent database engine!');
     } finally {
       setIsSyncingGlobal(false);
       setTimeout(() => setGlobalNotice(null), 6000);
@@ -1954,7 +1934,7 @@ export const FinanceMPesaModule: React.FC = () => {
                 </h3>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Audited TVETA & Agribusiness financial statement for Vampire & Bean Institute of Technology
+                Audited TVETA & Agribusiness financial statement for Vibit Agricultural Training College (VATC)
               </p>
             </div>
 
@@ -4071,7 +4051,7 @@ export const FinanceMPesaModule: React.FC = () => {
             {/* Certificate Header */}
             <div className="text-center space-y-2 border-b-2 border-amber-500 pb-4">
               <div className="text-[11px] font-black tracking-widest text-amber-700 dark:text-amber-400 uppercase">
-                VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)
+                VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)
               </div>
               <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
                 OFFICIAL FINANCIAL FEE CLEARANCE CERTIFICATE

@@ -105,6 +105,9 @@ interface AppContextType {
   registerUser: (data: { email: string; pass: string; name: string; role: UserRole; phone?: string; department?: string; studentRegNo?: string }) => Promise<{ success: boolean; message: string }>;
   logoutUser: () => void;
   saveToMongoDB: () => Promise<{ success: boolean; message: string }>;
+  pullFromDatabase: () => Promise<{ success: boolean; message: string }>;
+  seedDatabase: () => Promise<{ success: boolean; message: string }>;
+  clearAllData: () => Promise<{ success: boolean; message: string }>;
   checkDbStatus: () => Promise<void>;
   
   triggerMpesaPayment: (phone: string, amount: number, studentId: string, accountRef: string) => Promise<{ success: boolean; receipt?: string; message: string }>;
@@ -124,27 +127,42 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+function loadFromStorage<T>(key: string, fallback: T): T {
+  try {
+    const item = localStorage.getItem(key);
+    if (item) {
+      const parsed = JSON.parse(item);
+      if (Array.isArray(parsed) ? parsed.length > 0 : parsed) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('LocalStorage read error:', e);
+  }
+  return fallback;
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeRole, setActiveRoleState] = useState<UserRole>('Principal');
   const [activeUser, setActiveUser] = useState<User>(initialUsers[0]);
   
-  const [students, setStudents] = useState<Student[]>(initialStudents);
-  const [admissions, setAdmissions] = useState<AdmissionApplication[]>(initialAdmissions);
-  const [nurseryBatches, setNurseryBatches] = useState<CoffeeNurseryBatch[]>(initialCoffeeNurseryBatches);
-  const [cuppingRecords, setCuppingRecords] = useState<CoffeeProcessingRecord[]>(initialCoffeeCuppingRecords);
-  const [agriFarmRecords, setAgriFarmRecords] = useState<AgriFarmRecord[]>(initialAgriFarmRecords);
-  const [feeInvoices, setFeeInvoices] = useState<FeeInvoice[]>(initialFeeInvoices);
-  const [transactions, setTransactions] = useState<PaymentTransaction[]>(initialTransactions);
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>(initialAttendance);
-  const [examResults, setExamResults] = useState<ExamResult[]>(initialExams);
+  const [students, setStudents] = useState<Student[]>(() => loadFromStorage('vbit_students', initialStudents));
+  const [admissions, setAdmissions] = useState<AdmissionApplication[]>(() => loadFromStorage('vbit_admissions', initialAdmissions));
+  const [nurseryBatches, setNurseryBatches] = useState<CoffeeNurseryBatch[]>(() => loadFromStorage('vbit_nursery_batches', initialCoffeeNurseryBatches));
+  const [cuppingRecords, setCuppingRecords] = useState<CoffeeProcessingRecord[]>(() => loadFromStorage('vbit_cupping_records', initialCoffeeCuppingRecords));
+  const [agriFarmRecords, setAgriFarmRecords] = useState<AgriFarmRecord[]>(() => loadFromStorage('vbit_agri_farm_records', initialAgriFarmRecords));
+  const [feeInvoices, setFeeInvoices] = useState<FeeInvoice[]>(() => loadFromStorage('vbit_fee_invoices', initialFeeInvoices));
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>(() => loadFromStorage('vbit_transactions', initialTransactions));
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => loadFromStorage('vbit_attendance', initialAttendance));
+  const [examResults, setExamResults] = useState<ExamResult[]>(() => loadFromStorage('vbit_exam_results', initialExams));
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initialAuditLogs);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => loadFromStorage('vbit_audit_logs', initialAuditLogs));
 
   // VBIT Courses, Teachers, Notes, & Assessments
-  const [vbitCourses, setVbitCourses] = useState<VBITCourse[]>(initialVBITCourses);
-  const [teachers, setTeachers] = useState<Teacher[]>(initialTeachers);
-  const [courseNotes, setCourseNotes] = useState<CourseNote[]>(initialCourseNotes);
-  const [courseAssessments, setCourseAssessments] = useState<CourseAssessment[]>(initialCourseAssessments);
+  const [vbitCourses, setVbitCourses] = useState<VBITCourse[]>(() => loadFromStorage('vbit_courses', initialVBITCourses));
+  const [teachers, setTeachers] = useState<Teacher[]>(() => loadFromStorage('vbit_teachers', initialTeachers));
+  const [courseNotes, setCourseNotes] = useState<CourseNote[]>(() => loadFromStorage('vbit_course_notes', initialCourseNotes));
+  const [courseAssessments, setCourseAssessments] = useState<CourseAssessment[]>(() => loadFromStorage('vbit_course_assessments', initialCourseAssessments));
   
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
@@ -187,7 +205,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Pull initial synced data from MongoDB if available
+  const [isDataLoaded, setIsDataLoaded] = useState(false);
+
+  // Pull initial synced data from MongoDB / persistent server store on startup
   useEffect(() => {
     checkDbStatus();
 
@@ -195,20 +215,84 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .then(res => res.json())
       .then(res => {
         if (res.success && res.data) {
-          if (res.data.students?.length) setStudents(res.data.students);
-          if (res.data.admissions?.length) setAdmissions(res.data.admissions);
-          if (res.data.nurseryBatches?.length) setNurseryBatches(res.data.nurseryBatches);
-          if (res.data.cuppingRecords?.length) setCuppingRecords(res.data.cuppingRecords);
-          if (res.data.agriFarmRecords?.length) setAgriFarmRecords(res.data.agriFarmRecords);
-          if (res.data.feeInvoices?.length) setFeeInvoices(res.data.feeInvoices);
-          if (res.data.transactions?.length) setTransactions(res.data.transactions);
-          if (res.data.attendance?.length) setAttendance(res.data.attendance);
-          if (res.data.examResults?.length) setExamResults(res.data.examResults);
-          if (res.data.auditLogs?.length) setAuditLogs(res.data.auditLogs);
+          if (res.data.students) setStudents(res.data.students);
+          if (res.data.admissions) setAdmissions(res.data.admissions);
+          if (res.data.nurseryBatches) setNurseryBatches(res.data.nurseryBatches);
+          if (res.data.cuppingRecords) setCuppingRecords(res.data.cuppingRecords);
+          if (res.data.agriFarmRecords) setAgriFarmRecords(res.data.agriFarmRecords);
+          if (res.data.feeInvoices) setFeeInvoices(res.data.feeInvoices);
+          if (res.data.transactions) setTransactions(res.data.transactions);
+          if (res.data.attendance) setAttendance(res.data.attendance);
+          if (res.data.examResults) setExamResults(res.data.examResults);
+          if (res.data.auditLogs) setAuditLogs(res.data.auditLogs);
+          if (res.data.vbitCourses) setVbitCourses(res.data.vbitCourses);
+          if (res.data.teachers) setTeachers(res.data.teachers);
+          if (res.data.courseNotes) setCourseNotes(res.data.courseNotes);
+          if (res.data.courseAssessments) setCourseAssessments(res.data.courseAssessments);
         }
       })
-      .catch(err => console.log('Data sync pull notice:', err));
+      .catch(err => console.log('Data sync pull notice:', err))
+      .finally(() => setIsDataLoaded(true));
   }, []);
+
+  // Automatic real-time persistence: Whenever students, lecturers, courses, or finance data change, sync directly to localStorage & database!
+  useEffect(() => {
+    if (!isDataLoaded) return;
+
+    try {
+      localStorage.setItem('vbit_students', JSON.stringify(students));
+      localStorage.setItem('vbit_teachers', JSON.stringify(teachers));
+      localStorage.setItem('vbit_fee_invoices', JSON.stringify(feeInvoices));
+      localStorage.setItem('vbit_transactions', JSON.stringify(transactions));
+      localStorage.setItem('vbit_courses', JSON.stringify(vbitCourses));
+      localStorage.setItem('vbit_admissions', JSON.stringify(admissions));
+      localStorage.setItem('vbit_nursery_batches', JSON.stringify(nurseryBatches));
+      localStorage.setItem('vbit_cupping_records', JSON.stringify(cuppingRecords));
+      localStorage.setItem('vbit_agri_farm_records', JSON.stringify(agriFarmRecords));
+    } catch (e) {
+      console.warn('LocalStorage save warning:', e);
+    }
+
+    const timeoutId = setTimeout(() => {
+      fetch('/api/data/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          students,
+          admissions,
+          nurseryBatches,
+          cuppingRecords,
+          agriFarmRecords,
+          feeInvoices,
+          transactions,
+          attendance,
+          examResults,
+          auditLogs,
+          vbitCourses,
+          teachers,
+          courseNotes,
+          courseAssessments
+        })
+      }).catch(err => console.warn('Auto database sync warning:', err));
+    }, 400);
+
+    return () => clearTimeout(timeoutId);
+  }, [
+    isDataLoaded,
+    students,
+    teachers,
+    feeInvoices,
+    transactions,
+    admissions,
+    vbitCourses,
+    courseNotes,
+    courseAssessments,
+    nurseryBatches,
+    cuppingRecords,
+    agriFarmRecords,
+    attendance,
+    examResults
+  ]);
 
   // Login handler
   const loginUser = async (email: string, pass: string) => {
@@ -365,7 +449,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         transactions,
         attendance,
         examResults,
-        auditLogs
+        auditLogs,
+        vbitCourses,
+        teachers,
+        courseNotes,
+        courseAssessments
       };
 
       const res = await fetch('/api/data/sync', {
@@ -389,6 +477,112 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // Explicit Pull Data from MongoDB / Database
+  const pullFromDatabase = async () => {
+    setSyncStatus('Pulling latest dataset from database...');
+    try {
+      const res = await fetch('/api/data/sync');
+      const resData = await res.json();
+      if (resData.success && resData.data) {
+        if (resData.data.students) setStudents(resData.data.students);
+        if (resData.data.admissions) setAdmissions(resData.data.admissions);
+        if (resData.data.nurseryBatches) setNurseryBatches(resData.data.nurseryBatches);
+        if (resData.data.cuppingRecords) setCuppingRecords(resData.data.cuppingRecords);
+        if (resData.data.agriFarmRecords) setAgriFarmRecords(resData.data.agriFarmRecords);
+        if (resData.data.feeInvoices) setFeeInvoices(resData.data.feeInvoices);
+        if (resData.data.transactions) setTransactions(resData.data.transactions);
+        if (resData.data.attendance) setAttendance(resData.data.attendance);
+        if (resData.data.examResults) setExamResults(resData.data.examResults);
+        if (resData.data.auditLogs) setAuditLogs(resData.data.auditLogs);
+        if (resData.data.vbitCourses) setVbitCourses(resData.data.vbitCourses);
+        if (resData.data.teachers) setTeachers(resData.data.teachers);
+        if (resData.data.courseNotes) setCourseNotes(resData.data.courseNotes);
+        if (resData.data.courseAssessments) setCourseAssessments(resData.data.courseAssessments);
+
+        const msg = `Successfully pulled latest data from ${resData.source || 'Database'} (${resData.data.students?.length || 0} students, ${resData.data.teachers?.length || 0} lecturers)!`;
+        setSyncStatus(msg);
+        setTimeout(() => setSyncStatus(null), 4000);
+        return { success: true, message: msg };
+      } else {
+        setSyncStatus('Pull failed: ' + resData.message);
+        return { success: false, message: resData.message };
+      }
+    } catch (err: any) {
+      setSyncStatus('Error pulling: ' + err.message);
+      return { success: false, message: err.message };
+    }
+  };
+
+  const seedDatabase = async () => {
+    try {
+      setSyncStatus('Seeding all institutional data to database...');
+      const res = await fetch('/api/seed', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        setSyncStatus(data.message);
+        // Refresh local state from synced server data
+        fetch('/api/data/sync')
+          .then(r => r.json())
+          .then(resData => {
+            if (resData.success && resData.data) {
+              setStudents(resData.data.students || []);
+              setAdmissions(resData.data.admissions || []);
+              setNurseryBatches(resData.data.nurseryBatches || []);
+              setCuppingRecords(resData.data.cuppingRecords || []);
+              setAgriFarmRecords(resData.data.agriFarmRecords || []);
+              setFeeInvoices(resData.data.feeInvoices || []);
+              setTransactions(resData.data.transactions || []);
+              setAttendance(resData.data.attendance || []);
+              setExamResults(resData.data.examResults || []);
+              setAuditLogs(resData.data.auditLogs || []);
+            }
+          })
+          .catch(() => {});
+        setTimeout(() => setSyncStatus(null), 4000);
+        return { success: true, message: data.message };
+      } else {
+        setSyncStatus('Seed failed: ' + data.message);
+        return { success: false, message: data.message };
+      }
+    } catch (err: any) {
+      setSyncStatus('Error seeding database: ' + err.message);
+      return { success: false, message: err.message };
+    }
+  };
+
+  const clearAllData = async () => {
+    try {
+      setSyncStatus('Clearing all database records...');
+      const res = await fetch('/api/clear-all-data', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        setStudents([]);
+        setAdmissions([]);
+        setNurseryBatches([]);
+        setCuppingRecords([]);
+        setAgriFarmRecords([]);
+        setFeeInvoices([]);
+        setTransactions([]);
+        setAttendance([]);
+        setExamResults([]);
+        setAuditLogs([]);
+        setVbitCourses([]);
+        setTeachers([]);
+        setCourseNotes([]);
+        setCourseAssessments([]);
+        setSyncStatus('Database cleared successfully.');
+        setTimeout(() => setSyncStatus(null), 4000);
+        return { success: true, message: data.message };
+      } else {
+        setSyncStatus('Failed to clear database: ' + data.message);
+        return { success: false, message: data.message };
+      }
+    } catch (err: any) {
+      setSyncStatus('Error clearing database: ' + err.message);
+      return { success: false, message: err.message };
+    }
+  };
+
   // Add VBIT Course
   const addVBITCourse = (course: VBITCourse) => {
     setVbitCourses(prev => [course, ...prev]);
@@ -399,6 +593,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addTeacher = (teacher: Teacher) => {
     setTeachers(prev => [teacher, ...prev]);
     addAuditLog(`Registered new teacher: ${teacher.fullName} (${teacher.assignedCourses.length} assigned courses)`, 'HR & Faculty');
+    fetch('/api/teachers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(teacher)
+    }).catch(err => console.warn('Direct teacher DB sync error:', err));
   };
 
   // Update Teacher Assigned Courses (A teacher can be assigned MORE THAN ONE course!)
@@ -482,6 +681,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addStudent = (s: Student) => {
     setStudents(prev => [s, ...prev]);
     addAuditLog(`Registered new student ${s.fullName} (${s.regNo})`, 'Student SIS');
+    fetch('/api/students', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(s)
+    }).catch(err => console.warn('Direct student DB sync error:', err));
   };
 
   const updateStudent = (s: Student) => {
@@ -668,6 +872,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registerUser,
         logoutUser,
         saveToMongoDB,
+        pullFromDatabase,
+        seedDatabase,
+        clearAllData,
         checkDbStatus,
         triggerMpesaPayment,
         vbitCourses,

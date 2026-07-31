@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 export const AdmissionsModule: React.FC = () => {
-  const { admissions, updateAdmissionStatus, addAdmission, triggerMpesaPayment } = useApp();
+  const { admissions, updateAdmissionStatus, addAdmission, triggerMpesaPayment, vbitCourses } = useApp();
   const [selectedLetterApp, setSelectedLetterApp] = useState<AdmissionApplication | null>(null);
   const [isApplyModalOpen, setIsApplyModalOpen] = useState<boolean>(false);
 
@@ -229,7 +229,7 @@ export const AdmissionsModule: React.FC = () => {
               </div>
 
               <p>
-                We are pleased to inform you that following the review of your academic credentials (KCSE Mean Grade: <b>{selectedLetterApp.kcseGrade}</b>), the Admissions Board of <b>VBIT School of Coffee & Agribusiness</b> has granted you admission to pursue:
+                We are pleased to inform you that following the review of your academic credentials (KCSE Mean Grade: <b>{selectedLetterApp.kcseGrade}</b>), the Admissions Board of <b>Vibit Agricultural Training College (VATC)</b> has granted you admission to pursue:
               </p>
 
               <ul className="list-disc pl-5 space-y-1 font-medium">
@@ -359,13 +359,18 @@ export const AdmissionsModule: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Program</label>
-                <input
-                  type="text"
+                <label className="block font-semibold mb-1">Target VBIT Course *</label>
+                <select
                   value={program}
                   onChange={e => setProgram(e.target.value)}
-                  className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
-                />
+                  className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-emerald-800 dark:text-emerald-400"
+                >
+                  {vbitCourses.map(c => (
+                    <option key={c.id} value={c.title}>
+                      {c.title} ({c.code || 'VATC'}) • {c.duration} - KES {c.totalFee.toLocaleString()}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 rounded-xl flex items-center space-x-2 text-[11px] text-amber-900 dark:text-amber-300">

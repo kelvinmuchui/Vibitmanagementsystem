@@ -16,7 +16,7 @@ export interface FinancialExportOptions {
 
 const DEFAULT_OPTIONS: Required<FinancialExportOptions> = {
   year: '2026',
-  institutionName: 'VBIT School of Coffee & Agribusiness',
+  institutionName: 'Vibit Agricultural Training College (VATC)',
   kraPin: 'P051928301Z',
   tvetaRegNo: 'TVETA/PUBLIC/2026/0891',
   auditorName: 'PKF Kenya Certified Public Accountants (K)',
@@ -142,7 +142,7 @@ function drawFooterAndAuditSignoff(doc: jsPDF, pageNum: number, totalPages: numb
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text(`VBIT School of Coffee & Agribusiness • Financial Audit Document • Page ${pageNum} of ${totalPages}`, 14, 287);
+  doc.text(`Vibit Agricultural Training College (VATC) • Financial Audit Document • Page ${pageNum} of ${totalPages}`, 14, 287);
   doc.text(`Verification Hash: VBIT-FIN-${opt.year}-${Math.floor(100000 + Math.random() * 900000)}`, 196, 287, { align: 'right' });
 }
 
@@ -499,7 +499,7 @@ export function exportCompleteFinancialPackagePDF(options?: FinancialExportOptio
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(71, 85, 105);
-  const summaryTxt = `We have completed the independent audit of the financial statements of VBIT School of Coffee & Agribusiness for the financial year ended 31st July ${opt.year}. In our opinion, the accompanying financial statements give a true and fair view of the financial position of the institution as at 31st July ${opt.year}, and of its financial performance and cash flows in accordance with International Financial Reporting Standards (IFRS) and TVETA Financial Guidelines.`;
+  const summaryTxt = `We have completed the independent audit of the financial statements of Vibit Agricultural Training College (VATC) for the financial year ended 31st July ${opt.year}. In our opinion, the accompanying financial statements give a true and fair view of the financial position of the institution as at 31st July ${opt.year}, and of its financial performance and cash flows in accordance with International Financial Reporting Standards (IFRS) and TVETA Financial Guidelines.`;
   const splitSummary = doc.splitTextToSize(summaryTxt, 170);
   doc.text(splitSummary, 20, 133);
 
@@ -563,7 +563,7 @@ export function exportCompleteFinancialPackagePDF(options?: FinancialExportOptio
   // Page Footer
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text(`VBIT School of Coffee & Agribusiness • Financial Package FY ${opt.year} • Page 1 of 4`, 14, 287);
+  doc.text(`Vibit Agricultural Training College (VATC) • Financial Package FY ${opt.year} • Page 1 of 4`, 14, 287);
 
   // PAGE 2: PROFIT & LOSS STATEMENT
   doc.addPage();

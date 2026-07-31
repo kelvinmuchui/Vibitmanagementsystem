@@ -237,7 +237,7 @@ export const PettyCashModule: React.FC = () => {
   // Export CSV of Petty Cash Book
   const handleExportCSV = () => {
     const csvRows = [
-      ['VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)'],
+      ['VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)'],
       ['PETTY CASH BOOK & VOUCHER REGISTER'],
       [`Export Date: ${new Date().toISOString().split('T')[0]}`, `Imprest Ceiling: KES ${totalFloat}`],
       [''],

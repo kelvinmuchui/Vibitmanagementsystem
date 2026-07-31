@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { DatabaseSyncBar } from './DatabaseSyncBar';
 import { 
   Landmark, 
   Wallet, 
@@ -61,8 +62,8 @@ const DEFAULT_BANK_ACCOUNTS: BankCashAccount[] = [
   {
     id: 'BANK-01',
     name: 'Main Operating Account',
-    provider: 'KCB Bank',
-    accountNumber: '1102938475',
+    provider: 'Bank',
+    accountNumber: '1100223344',
     glCode: '1120',
     openingBalance: 0,
     currentBalance: 605000,
@@ -72,8 +73,8 @@ const DEFAULT_BANK_ACCOUNTS: BankCashAccount[] = [
   {
     id: 'CASH-01',
     name: 'Cash on Hand',
-    provider: 'Cashier Vault',
-    accountNumber: 'CASH-VAULT-01',
+    provider: 'Cashier',
+    accountNumber: 'CASH-MAIN-01',
     glCode: '1100',
     openingBalance: 0,
     currentBalance: 0,
@@ -82,36 +83,14 @@ const DEFAULT_BANK_ACCOUNTS: BankCashAccount[] = [
   },
   {
     id: 'PETTY-01',
-    name: 'Petty Cash Float',
-    provider: 'Petty Cashier',
-    accountNumber: 'PETTY-FLOAT-01',
+    name: 'Petty Cash',
+    provider: 'Cashier',
+    accountNumber: 'PETTY-BOX-01',
     glCode: '1110',
     openingBalance: 50000,
     currentBalance: 50000,
     isActive: true,
     type: 'PettyCash'
-  },
-  {
-    id: 'BANK-02',
-    name: 'Co-operative Tuition Clearing Account',
-    provider: 'Co-op Bank',
-    accountNumber: '01129485736200',
-    glCode: '1030',
-    openingBalance: 1200000,
-    currentBalance: 3450000,
-    isActive: true,
-    type: 'Bank'
-  },
-  {
-    id: 'MPESA-01',
-    name: 'Safaricom M-Pesa Paybill Float',
-    provider: 'Safaricom',
-    accountNumber: 'Paybill 522522',
-    glCode: '1020',
-    openingBalance: 300000,
-    currentBalance: 1850000,
-    isActive: true,
-    type: 'Bank'
   }
 ];
 
@@ -119,7 +98,7 @@ const INITIAL_COA_LEDGER: GeneralLedgerAccount[] = [
   // ASSETS
   { code: '1100', name: 'Cash on Hand', class: 'Asset', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '1110', name: 'Petty Cash', class: 'Asset', debits: 0, credits: 0, normalBalance: 'Debit' },
-  { code: '1120', name: 'Bank Account', class: 'Asset', debits: 0, credits: 0, normalBalance: 'Debit' },
+  { code: '1120', name: 'Bank Account', class: 'Asset', debits: 620000, credits: 15000, normalBalance: 'Debit' },
   { code: '1130', name: 'Student Fee Debtors', class: 'Asset', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '1140', name: 'Staff Debtors', class: 'Asset', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '1150', name: 'Prepayments', class: 'Asset', debits: 0, credits: 0, normalBalance: 'Debit' },
@@ -138,12 +117,12 @@ const INITIAL_COA_LEDGER: GeneralLedgerAccount[] = [
   { code: '2170', name: 'Deferred Income', class: 'Liability', debits: 0, credits: 0, normalBalance: 'Credit' },
 
   // EQUITY
-  { code: '3100', name: 'Accumulated Fund', class: 'Equity', debits: 0, credits: 0, normalBalance: 'Credit' },
+  { code: '3100', name: 'Accumulated Fund', class: 'Equity', debits: 0, credits: 500000, normalBalance: 'Credit' },
   { code: '3110', name: 'Current Year Surplus', class: 'Equity', debits: 0, credits: 0, normalBalance: 'Credit' },
   { code: '3120', name: 'Capital Grants', class: 'Equity', debits: 0, credits: 0, normalBalance: 'Credit' },
 
   // REVENUE
-  { code: '4100', name: 'Tuition Fees', class: 'Revenue', debits: 0, credits: 0, normalBalance: 'Credit' },
+  { code: '4100', name: 'Tuition Fees', class: 'Revenue', debits: 0, credits: 120000, normalBalance: 'Credit' },
   { code: '4110', name: 'Registration Fees', class: 'Revenue', debits: 0, credits: 0, normalBalance: 'Credit' },
   { code: '4120', name: 'Examination Fees', class: 'Revenue', debits: 0, credits: 0, normalBalance: 'Credit' },
   { code: '4130', name: 'Graduation Fees', class: 'Revenue', debits: 0, credits: 0, normalBalance: 'Credit' },
@@ -163,7 +142,7 @@ const INITIAL_COA_LEDGER: GeneralLedgerAccount[] = [
   { code: '5210', name: 'Examination Expenses', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '5220', name: 'Student Practical Expenses', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '5300', name: 'Office Expenses', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
-  { code: '5310', name: 'Printing and Stationery', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
+  { code: '5310', name: 'Printing and Stationery', class: 'Expense', debits: 15000, credits: 0, normalBalance: 'Debit' },
   { code: '5320', name: 'Telephone', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '5330', name: 'Internet', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
   { code: '5340', name: 'Electricity', class: 'Expense', debits: 0, credits: 0, normalBalance: 'Debit' },
@@ -212,20 +191,56 @@ export const BankingAndGeneralLedger: React.FC = () => {
   const [isSyncingToDb, setIsSyncingToDb] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  // Helper functions to persist state
+  // Fetch latest finance data directly from database on mount
+  useEffect(() => {
+    fetch('/api/finance/sync')
+      .then(res => res.json())
+      .then(res => {
+        if (res.success && res.data) {
+          if (res.data.bankAccounts && Array.isArray(res.data.bankAccounts)) {
+            setBankAccounts(res.data.bankAccounts);
+          }
+          if (res.data.ledgerAccounts && Array.isArray(res.data.ledgerAccounts)) {
+            setLedgerAccounts(res.data.ledgerAccounts);
+          }
+          if (res.data.transactions && Array.isArray(res.data.transactions)) {
+            setTransactions(res.data.transactions);
+          }
+        }
+      })
+      .catch(err => console.log('Finance DB sync pull notice:', err));
+  }, []);
+
+  // Helper functions to persist state to local & database
+  const syncFinanceToDatabase = (bAccs = bankAccounts, lAccs = ledgerAccounts, txs = transactions) => {
+    fetch('/api/finance/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bankAccounts: bAccs,
+        ledgerAccounts: lAccs,
+        transactions: txs,
+        updatedAt: new Date().toISOString()
+      })
+    }).catch(err => console.warn('Auto finance sync error:', err));
+  };
+
   const persistBankAccounts = (accs: BankCashAccount[]) => {
     setBankAccounts(accs);
     try { localStorage.setItem('vbit_bank_accounts', JSON.stringify(accs)); } catch (e) {}
+    syncFinanceToDatabase(accs, ledgerAccounts, transactions);
   };
 
   const persistLedgerAccounts = (accs: GeneralLedgerAccount[]) => {
     setLedgerAccounts(accs);
     try { localStorage.setItem('vbit_ledger_accounts', JSON.stringify(accs)); } catch (e) {}
+    syncFinanceToDatabase(bankAccounts, accs, transactions);
   };
 
   const persistTransactions = (txs: JournalTransaction[]) => {
     setTransactions(txs);
     try { localStorage.setItem('vbit_journal_transactions', JSON.stringify(txs)); } catch (e) {}
+    syncFinanceToDatabase(bankAccounts, ledgerAccounts, txs);
   };
 
   // Push All Data to Database (MongoDB Atlas / Server)
@@ -350,7 +365,7 @@ export const BankingAndGeneralLedger: React.FC = () => {
       type: newBank.provider.toLowerCase().includes('cash') ? 'Cash' : 'Bank'
     };
 
-    setBankAccounts([...bankAccounts, created]);
+    persistBankAccounts([...bankAccounts, created]);
     setNewBank({ id: '', name: '', provider: 'Bank', accountNumber: '', glCode: '1120', openingBalance: 0 });
     setIsAddBankModalOpen(false);
   };
@@ -369,13 +384,15 @@ export const BankingAndGeneralLedger: React.FC = () => {
       normalBalance: newAccount.normalBalance
     };
 
-    setLedgerAccounts([...ledgerAccounts, created]);
+    persistLedgerAccounts([...ledgerAccounts, created]);
     setNewAccount({ code: '', name: '', class: 'Asset', normalBalance: 'Debit' });
     setIsAddAccountModalOpen(false);
   };
 
   return (
     <div className="space-y-6">
+      <DatabaseSyncBar moduleTitle="Finance, Banking & General Ledger" />
+
       {syncNotice && (
         <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 text-xs font-bold rounded-2xl flex items-center justify-between shadow-xs">
           <span>{syncNotice}</span>

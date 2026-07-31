@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ExportButtons } from '../common/ExportButtons';
+import { DatabaseSyncBar } from '../common/DatabaseSyncBar';
 import {
   Users,
   BookOpen,
@@ -39,65 +40,80 @@ interface StaffMemberLocal {
 }
 
 export const HRLibraryInventoryModule: React.FC = () => {
-  const { staffMembers: appStaffMembers, libraryBooks, hostelRooms, inventoryItems } = useApp();
+  const { staffMembers: appStaffMembers, libraryBooks, hostelRooms, inventoryItems, addTeacher, vbitCourses } = useApp();
   const [activeTab, setActiveTab] = useState<'hr' | 'library' | 'hostels' | 'inventory'>('hr');
   const [hrSubTab, setHrSubTab] = useState<'directory' | 'payroll' | 'leave' | 'appraisals'>('directory');
 
-  // Local state for interactive HR additions
-  const [staffList, setStaffList] = useState<StaffMemberLocal[]>([
-    {
-      id: 'stf-101',
-      fullName: 'Dr. Peter Nderitu',
-      employeeNo: 'EMP-VBIT-001',
-      designation: 'Principal / Senior Agronomist',
-      department: 'Administration & Agriculture',
-      email: 'p.nderitu@vbit.ac.ke',
-      phone: '+254 722 100 200',
-      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-      status: 'Active',
-      basicSalary: 185000,
-      leaveBalance: 21
-    },
-    {
-      id: 'stf-102',
-      fullName: 'Mary Wambui',
-      employeeNo: 'EMP-VBIT-002',
-      designation: 'Head of Coffee Technology',
-      department: 'Coffee & Food Science',
-      email: 'm.wambui@vbit.ac.ke',
-      phone: '+254 711 300 400',
-      avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-      status: 'Active',
-      basicSalary: 145000,
-      leaveBalance: 16
-    },
-    {
-      id: 'stf-103',
-      fullName: 'Joseph Mwangi',
-      employeeNo: 'EMP-VBIT-003',
-      designation: 'Chief Extension Officer & Agronomist',
-      department: 'Agronomy & Field Extension',
-      email: 'j.mwangi@vbit.ac.ke',
-      phone: '+254 733 500 600',
-      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      status: 'Active',
-      basicSalary: 110000,
-      leaveBalance: 14
-    },
-    {
-      id: 'stf-104',
-      fullName: 'Grace Wanjiku',
-      employeeNo: 'EMP-VBIT-004',
-      designation: 'Cupping Lab Technician & Q-Grader',
-      department: 'Quality Assurance',
-      email: 'g.wanjiku@vbit.ac.ke',
-      phone: '+254 744 700 800',
-      avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150',
-      status: 'On Leave',
-      basicSalary: 85000,
-      leaveBalance: 8
-    }
-  ]);
+  // Local state for interactive HR additions with persistence
+  const [staffList, setStaffList] = useState<StaffMemberLocal[]>(() => {
+    try {
+      const saved = localStorage.getItem('vbit_staff_list');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return [
+      {
+        id: 'stf-101',
+        fullName: 'Dr. Peter Nderitu',
+        employeeNo: 'EMP-VBIT-001',
+        designation: 'Principal / Senior Agronomist',
+        department: 'Administration & Agriculture',
+        email: 'p.nderitu@vbit.ac.ke',
+        phone: '+254 722 100 200',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+        status: 'Active',
+        basicSalary: 185000,
+        leaveBalance: 21
+      },
+      {
+        id: 'stf-102',
+        fullName: 'Mary Wambui',
+        employeeNo: 'EMP-VBIT-002',
+        designation: 'Head of Coffee Technology',
+        department: 'Coffee & Food Science',
+        email: 'm.wambui@vbit.ac.ke',
+        phone: '+254 711 300 400',
+        avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+        status: 'Active',
+        basicSalary: 145000,
+        leaveBalance: 16
+      },
+      {
+        id: 'stf-103',
+        fullName: 'Joseph Mwangi',
+        employeeNo: 'EMP-VBIT-003',
+        designation: 'Chief Extension Officer & Agronomist',
+        department: 'Agronomy & Field Extension',
+        email: 'j.mwangi@vbit.ac.ke',
+        phone: '+254 733 500 600',
+        avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+        status: 'Active',
+        basicSalary: 110000,
+        leaveBalance: 14
+      },
+      {
+        id: 'stf-104',
+        fullName: 'Grace Wanjiku',
+        employeeNo: 'EMP-VBIT-004',
+        designation: 'Cupping Lab Technician & Q-Grader',
+        department: 'Quality Assurance',
+        email: 'g.wanjiku@vbit.ac.ke',
+        phone: '+254 744 700 800',
+        avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150',
+        status: 'On Leave',
+        basicSalary: 85000,
+        leaveBalance: 8
+      }
+    ];
+  });
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('vbit_staff_list', JSON.stringify(staffList));
+    } catch (e) {}
+  }, [staffList]);
 
   // Onboard Staff Modal
   const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
@@ -156,10 +172,25 @@ export const HRLibraryInventoryModule: React.FC = () => {
     };
 
     setStaffList(prev => [...prev, newStaffItem]);
+
+    // Also register in Academic Teachers & Lecturers Directory
+    if (addTeacher) {
+      addTeacher({
+        id: `tch-${Date.now()}`,
+        fullName: newFullName,
+        email: newEmail,
+        phone: newPhone,
+        department: newDept,
+        qualification: newDesignation,
+        assignedCourses: vbitCourses.length > 0 ? [vbitCourses[0].title] : ['Coffee Agronomy'],
+        status: 'Active'
+      });
+    }
+
     setIsAddStaffOpen(false);
     setNewFullName('');
     setNewEmail('');
-    alert(`🎉 STAFF ONBOARDED!\n\n${newStaffItem.fullName} (${newStaffItem.employeeNo}) has been added to VBIT HR Records.`);
+    alert(`🎉 STAFF / LECTURER ONBOARDED!\n\n${newStaffItem.fullName} (${newStaffItem.employeeNo}) registered as ${newStaffItem.designation} in VBIT Records.`);
   };
 
   const handleApplyLeave = (e: React.FormEvent) => {
@@ -244,6 +275,9 @@ export const HRLibraryInventoryModule: React.FC = () => {
       {/* HR Staff Tab */}
       {activeTab === 'hr' && (
         <div className="space-y-5">
+          {/* Database Sync Bar */}
+          <DatabaseSyncBar moduleTitle="Faculty & Lecturers Database Hub" />
+
           {/* HR Sub-navigation Header */}
           <div className="bg-slate-900 text-white rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center space-x-2">

@@ -195,7 +195,7 @@ export const FinancialReports: React.FC<FinancialReportsProps> = ({
   // Export CSV of Statement of Financial Position
   const handleExportCSV = () => {
     const csvRows = [
-      ['VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)'],
+      ['VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)'],
       ['STATEMENT OF FINANCIAL POSITION (BALANCE SHEET) - IFRS IAS 1'],
       [`As of Date: ${reportingDate}`, `Reporting Period: FY ${comparativeYear}`],
       [''],
@@ -428,7 +428,7 @@ export const FinancialReports: React.FC<FinancialReportsProps> = ({
           {/* Statement Header */}
           <div className="p-6 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-center space-y-1">
             <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
-              VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)
+              VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)
             </h3>
             <h4 className="text-sm font-bold text-amber-700 dark:text-amber-400 uppercase">
               STATEMENT OF FINANCIAL POSITION (BALANCE SHEET)
@@ -901,7 +901,7 @@ export const FinancialReports: React.FC<FinancialReportsProps> = ({
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden text-xs">
           <div className="p-6 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-center space-y-1">
             <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
-              VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)
+              VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)
             </h3>
             <h4 className="text-sm font-bold text-emerald-700 dark:text-emerald-400 uppercase">
               STATEMENT OF COMPREHENSIVE INCOME (INCOME & EXPENDITURE)
@@ -976,7 +976,7 @@ export const FinancialReports: React.FC<FinancialReportsProps> = ({
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden text-xs">
           <div className="p-6 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-center space-y-1">
             <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
-              VAMPIRE & BEAN INSTITUTE OF TECHNOLOGY (VBIT)
+              VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)
             </h3>
             <h4 className="text-sm font-bold text-indigo-700 dark:text-indigo-400 uppercase">
               STATEMENT OF CASH FLOWS (INDIRECT METHOD - IAS 7)

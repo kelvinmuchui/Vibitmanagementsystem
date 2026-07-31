@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useApp } from '../../context/AppContext';
-import { getActiveStudent } from '../../utils/studentHelper';
+import { getActiveStudent, generateVBITRegNo } from '../../utils/studentHelper';
 import { Student, CBETLevel } from '../../types';
 import { ExportButtons } from '../common/ExportButtons';
 import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
+import { DatabaseSyncBar } from '../common/DatabaseSyncBar';
 import {
   Users,
   Search,
@@ -16,7 +17,8 @@ import {
   Phone,
   Mail,
   UserCheck,
-  Camera
+  Camera,
+  Layers
 } from 'lucide-react';
 
 export const StudentInfoModule: React.FC = () => {
@@ -26,6 +28,7 @@ export const StudentInfoModule: React.FC = () => {
   const myStudent = getActiveStudent(activeUser, students);
 
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
+  const [selectedCohortFilter, setSelectedCohortFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStudentForID, setSelectedStudentForID] = useState<Student | null>(null);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState<boolean>(false);
@@ -37,26 +40,51 @@ export const StudentInfoModule: React.FC = () => {
   };
 
   // New Student Form State
-  const [newRegNo, setNewRegNo] = useState(`VBIT/CFT/2026/${Math.floor(1000 + Math.random() * 9000)}`);
+  const defaultProgram = vbitCourses.length > 0 ? vbitCourses[0].title : 'Mixology';
+  const [newProgram, setNewProgram] = useState(defaultProgram);
+  const [newRegNo, setNewRegNo] = useState(() => generateVBITRegNo(defaultProgram, students));
+  const [newCohort, setNewCohort] = useState('Jan 2026 Cohort');
+  const [customCohortText, setCustomCohortText] = useState('');
   const [newFullName, setNewFullName] = useState('');
   const [newGender, setNewGender] = useState<'Male' | 'Female'>('Female');
   const [newNationalId, setNewNationalId] = useState('');
   const [newPhone, setNewPhone] = useState('+254 7');
   const [newEmail, setNewEmail] = useState('');
   const [newCbetLevel, setNewCbetLevel] = useState<CBETLevel>('Level 6 (Diploma)');
-  const [newProgram, setNewProgram] = useState('Diploma in Coffee Technology & Processing');
   const [newGuardianName, setNewGuardianName] = useState('');
   const [newGuardianPhone, setNewGuardianPhone] = useState('+254 7');
+  const [newPhotoUrl, setNewPhotoUrl] = useState<string>('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250');
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setNewPhotoUrl(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Auto-update Reg No whenever program or students list changes
+  useEffect(() => {
+    if (newProgram) {
+      const generated = generateVBITRegNo(newProgram, students);
+      setNewRegNo(generated);
+    }
+  }, [newProgram, students]);
 
   const baseStudents = isStudent ? [myStudent] : students;
 
   const filteredStudents = baseStudents.filter(s => {
     const matchesLevel = selectedLevel === 'All' || s.cbetLevel === selectedLevel;
+    const matchesCohort = selectedCohortFilter === 'All' || s.cohort === selectedCohortFilter;
     const matchesSearch =
       s.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.regNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.nationalId.includes(searchQuery);
-    return matchesLevel && matchesSearch;
+      s.nationalId.includes(searchQuery) ||
+      (s.cohort && s.cohort.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesLevel && matchesCohort && matchesSearch;
   });
 
   const handleRegisterSubmit = (e: React.FormEvent) => {
@@ -66,10 +94,15 @@ export const StudentInfoModule: React.FC = () => {
       return;
     }
 
+    const finalCohort = newCohort === 'Custom' ? (customCohortText || '2026 Cohort') : newCohort;
+    const selectedCourseObj = vbitCourses.find(c => c.title === newProgram);
+    const totalFeeAmount = selectedCourseObj ? selectedCourseObj.totalFee : 60000;
+
     const newStd: Student = {
       id: `std-${Date.now()}`,
-      regNo: newRegNo,
+      regNo: newRegNo || generateVBITRegNo(newProgram, students),
       fullName: newFullName,
+      cohort: finalCohort,
       gender: newGender,
       nationalId: newNationalId,
       phone: newPhone,
@@ -80,11 +113,11 @@ export const StudentInfoModule: React.FC = () => {
       department: 'Coffee Technology & Agronomy',
       semester: 'Year 1 - Semester 1',
       status: 'Active',
-      totalFees: 68000,
-      paidFees: 34000,
-      feeBalance: 34000,
+      totalFees: totalFeeAmount,
+      paidFees: 0,
+      feeBalance: totalFeeAmount,
       gpa: 3.50,
-      photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+      photoUrl: newPhotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
       guardianName: newGuardianName || 'Parent / Guardian',
       guardianPhone: newGuardianPhone,
       medicalConditions: 'None',
@@ -94,7 +127,9 @@ export const StudentInfoModule: React.FC = () => {
 
     addStudent(newStd);
     setIsRegisterModalOpen(false);
-    alert(`Student ${newFullName} registered successfully with Reg No: ${newRegNo}`);
+    setNewFullName('');
+    setNewNationalId('');
+    alert(`Student ${newFullName} registered successfully under ${finalCohort} with Reg No: ${newStd.regNo}`);
   };
 
   const handlePrintIDCard = () => {
@@ -136,6 +171,9 @@ export const StudentInfoModule: React.FC = () => {
         </div>
       </div>
 
+      {/* Database Sync Bar */}
+      <DatabaseSyncBar moduleTitle="Student SIS & Registration" />
+
       {/* Filter and Search Bar */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-3">
         <div className="relative w-full md:w-80">
@@ -144,25 +182,41 @@ export const StudentInfoModule: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, reg no, ID..."
+            placeholder="Search by name, reg no, cohort, ID..."
             className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
 
-        <div className="flex items-center space-x-2 w-full md:w-auto overflow-x-auto">
-          {['All', 'Level 4 (Artisan Certificate)', 'Level 5 (Craft Certificate)', 'Level 6 (Diploma)'].map((lvl) => (
-            <button
-              key={lvl}
-              onClick={() => setSelectedLevel(lvl)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                selectedLevel === lvl
-                  ? 'bg-emerald-800 text-white shadow-2xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-              }`}
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <div className="flex items-center space-x-1 border-r border-slate-200 dark:border-slate-800 pr-2">
+            <span className="text-[10px] font-bold text-slate-400 uppercase">Cohort:</span>
+            <select
+              value={selectedCohortFilter}
+              onChange={(e) => setSelectedCohortFilter(e.target.value)}
+              className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg focus:outline-none"
             >
-              {lvl.replace(/\s\(.*\)/, '')}
-            </button>
-          ))}
+              <option value="All">All Cohorts</option>
+              {Array.from(new Set(students.map(s => s.cohort).filter(Boolean))).map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center space-x-1.5 overflow-x-auto">
+            {['All', 'Level 4 (Artisan Certificate)', 'Level 5 (Craft Certificate)', 'Level 6 (Diploma)'].map((lvl) => (
+              <button
+                key={lvl}
+                onClick={() => setSelectedLevel(lvl)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                  selectedLevel === lvl
+                    ? 'bg-emerald-800 text-white shadow-2xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                }`}
+              >
+                {lvl.replace(/\s\(.*\)/, '')}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -174,6 +228,7 @@ export const StudentInfoModule: React.FC = () => {
               <tr>
                 <th className="p-3.5">Student Info</th>
                 <th className="p-3.5">Registration No</th>
+                <th className="p-3.5">Cohort</th>
                 <th className="p-3.5">CBET Level & Program</th>
                 <th className="p-3.5">Fee Balance</th>
                 <th className="p-3.5">GPA</th>
@@ -182,54 +237,67 @@ export const StudentInfoModule: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-              {filteredStudents.map((st) => (
-                <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                  <td className="p-3.5">
-                    <div className="flex items-center space-x-3">
-                      <img
-                        src={st.photoUrl}
-                        alt={st.fullName}
-                        className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                      />
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-slate-100">{st.fullName}</div>
-                        <div className="text-[10px] text-slate-400">ID: {st.nationalId} • {st.phone}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-3.5 font-mono font-semibold text-emerald-800 dark:text-emerald-400">
-                    {st.regNo}
-                  </td>
-                  <td className="p-3.5">
-                    <div className="font-medium text-slate-800 dark:text-slate-200">{st.cbetLevel}</div>
-                    <div className="text-[10px] text-slate-400">{st.program}</div>
-                  </td>
-                  <td className="p-3.5 font-bold">
-                    {st.feeBalance === 0 ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">Cleared (KES 0)</span>
-                    ) : (
-                      <span className="text-amber-600 dark:text-amber-400">KES {st.feeBalance.toLocaleString()}</span>
-                    )}
-                  </td>
-                  <td className="p-3.5 font-bold font-mono">
-                    {st.gpa.toFixed(2)}
-                  </td>
-                  <td className="p-3.5">
-                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
-                      {st.status}
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    <button
-                      onClick={() => setSelectedStudentForID(st)}
-                      className="flex items-center space-x-1 ml-auto px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 rounded-lg border border-amber-200 dark:border-amber-800 transition-all"
-                    >
-                      <QrCode className="w-3.5 h-3.5" />
-                      <span>Digital ID Card</span>
-                    </button>
+              {filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-slate-400 font-medium">
+                    No registered students found. Click "Register Student" above to add a new student.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredStudents.map((st) => (
+                  <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="p-3.5">
+                      <div className="flex items-center space-x-3">
+                        <img
+                          src={st.photoUrl}
+                          alt={st.fullName}
+                          className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                        />
+                        <div>
+                          <div className="font-bold text-slate-900 dark:text-slate-100">{st.fullName}</div>
+                          <div className="text-[10px] text-slate-400">ID: {st.nationalId} • {st.phone}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-3.5 font-mono font-bold text-emerald-800 dark:text-emerald-400">
+                      {st.regNo}
+                    </td>
+                    <td className="p-3.5">
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300/40">
+                        {st.cohort || '2026 Cohort'}
+                      </span>
+                    </td>
+                    <td className="p-3.5">
+                      <div className="font-medium text-slate-800 dark:text-slate-200">{st.cbetLevel}</div>
+                      <div className="text-[10px] text-slate-400">{st.program}</div>
+                    </td>
+                    <td className="p-3.5 font-bold">
+                      {st.feeBalance === 0 ? (
+                        <span className="text-emerald-600 dark:text-emerald-400">Cleared (KES 0)</span>
+                      ) : (
+                        <span className="text-amber-600 dark:text-amber-400">KES {st.feeBalance.toLocaleString()}</span>
+                      )}
+                    </td>
+                    <td className="p-3.5 font-bold font-mono">
+                      {st.gpa.toFixed(2)}
+                    </td>
+                    <td className="p-3.5">
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                        {st.status}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <button
+                        onClick={() => setSelectedStudentForID(st)}
+                        className="flex items-center space-x-1 ml-auto px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 rounded-lg border border-amber-200 dark:border-amber-800 transition-all"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>Digital ID Card</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -325,32 +393,91 @@ export const StudentInfoModule: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-2">
               Register New TVET Student
             </h3>
 
+            <div className="mb-4">
+              <DatabaseSyncBar compact moduleTitle="Student Registration Database Sync" />
+            </div>
+
             <form onSubmit={handleRegisterSubmit} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Registration Number</label>
-                <input
-                  type="text"
-                  value={newRegNo}
-                  readOnly
-                  className="w-full p-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-emerald-700"
-                />
+                <label className="block font-semibold mb-1">Select VBIT Course *</label>
+                <select
+                  value={newProgram}
+                  onChange={e => setNewProgram(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-emerald-800 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  {vbitCourses.map(c => (
+                    <option key={c.id} value={c.title}>
+                      {c.title} ({c.code || 'VATC'}) • {c.duration} - KES {c.totalFee.toLocaleString()}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Full Student Name *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-semibold">Admission / Reg Number (Auto-Generated)</label>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+                    VATC/&lt;COURSE&gt;/001/2026 Format
+                  </span>
+                </div>
                 <input
                   type="text"
-                  required
-                  value={newFullName}
-                  onChange={e => setNewFullName(e.target.value)}
-                  placeholder="e.g. Mercy Chebet Ngetich"
-                  className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none"
+                  value={newRegNo}
+                  onChange={e => setNewRegNo(e.target.value)}
+                  className="w-full p-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-emerald-700 dark:text-emerald-400 font-bold"
+                  placeholder="e.g. VATC/MC/001/2026"
                 />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Auto-formatted as <code className="text-emerald-600 dark:text-emerald-400 font-bold">VATC/&lt;COURSE_CODE&gt;/&lt;NUMBER&gt;/2026</code> (e.g. <code className="text-amber-600 font-bold">VATC/MC/001/2026</code> for Mixology).
+                </p>
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Student Cohort *</label>
+                  <select
+                    value={newCohort}
+                    onChange={e => setNewCohort(e.target.value)}
+                    className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium"
+                  >
+                    <option value="Jan 2026 Cohort">Jan 2026 Cohort</option>
+                    <option value="May 2026 Cohort">May 2026 Cohort</option>
+                    <option value="Sept 2026 Cohort">Sept 2026 Cohort</option>
+                    <option value="Cohort 1 - 2026">Cohort 1 - 2026</option>
+                    <option value="Cohort 2 - 2026">Cohort 2 - 2026</option>
+                    <option value="Custom">Custom Cohort Name...</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Full Student Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newFullName}
+                    onChange={e => setNewFullName(e.target.value)}
+                    placeholder="e.g. Mercy Chebet Ngetich"
+                    className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {newCohort === 'Custom' && (
+                <div>
+                  <label className="block font-semibold mb-1">Enter Custom Cohort Name</label>
+                  <input
+                    type="text"
+                    value={customCohortText}
+                    onChange={e => setCustomCohortText(e.target.value)}
+                    placeholder="e.g. Weekend Intensive Cohort 3"
+                    className="w-full p-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl focus:outline-none"
+                  />
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -403,21 +530,6 @@ export const StudentInfoModule: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Assigned VBIT Course (1 Course per Student)</label>
-                <select
-                  value={newProgram}
-                  onChange={e => setNewProgram(e.target.value)}
-                  className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-emerald-800 dark:text-emerald-400"
-                >
-                  {vbitCourses.map(c => (
-                    <option key={c.id} value={c.title}>
-                      {c.title} ({c.duration} - KES {c.totalFee.toLocaleString()})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Guardian Name</label>
@@ -438,6 +550,81 @@ export const StudentInfoModule: React.FC = () => {
                     onChange={e => setNewGuardianPhone(e.target.value)}
                     className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
                   />
+                </div>
+              </div>
+
+              {/* Student Photo Upload & Live Preview Section */}
+              <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-emerald-900 dark:text-emerald-300">
+                    Student Passport Photo *
+                  </label>
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
+                    Upload image file or enter URL
+                  </span>
+                </div>
+
+                <div className="flex items-center space-x-3">
+                  <div className="relative group">
+                    <img
+                      src={newPhotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=250'}
+                      alt="Student Preview"
+                      className="w-14 h-14 rounded-xl object-cover border-2 border-emerald-600 dark:border-emerald-400 shadow-xs"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=250';
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex-1 space-y-1.5">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                        Choose local photo file:
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="w-full text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-semibold file:bg-emerald-800 file:text-white hover:file:bg-emerald-900 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <input
+                        type="text"
+                        value={newPhotoUrl}
+                        onChange={e => setNewPhotoUrl(e.target.value)}
+                        placeholder="Or paste photo URL (https://...)"
+                        className="w-full p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Preset Avatars */}
+                <div className="flex items-center space-x-2 pt-1">
+                  <span className="text-[10px] text-slate-500 font-semibold">Quick Presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => setNewPhotoUrl('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250')}
+                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-semibold hover:bg-slate-100"
+                  >
+                    Female Preset 1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewPhotoUrl('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250')}
+                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-semibold hover:bg-slate-100"
+                  >
+                    Male Preset 1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewPhotoUrl('https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=250')}
+                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-semibold hover:bg-slate-100"
+                  >
+                    Female Preset 2
+                  </button>
                 </div>
               </div>
 

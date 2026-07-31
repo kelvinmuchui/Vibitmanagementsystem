@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
@@ -13,6 +14,27 @@ import {
   executeScopedUpdate,
   executeScopedDelete
 } from "./src/utils/mongoMiddleware";
+import {
+  seedUsers,
+  seedStudents,
+  seedAdmissions,
+  seedNurseryBatches,
+  seedCuppingRecords,
+  seedAgriFarmRecords,
+  seedFeeInvoices,
+  seedTransactions,
+  seedAttendance,
+  seedExams,
+  seedAuditLogs,
+  seedVBITCourses,
+  seedTeachers,
+  seedCourseNotes,
+  seedCourseAssessments,
+  seedFinanceBankAccounts,
+  seedFinanceLedgerCOA,
+  seedFinanceMonthlyData2026,
+  seedFinanceMonthlyData2025
+} from "./serverSeedData";
 
 dotenv.config();
 
@@ -130,31 +152,39 @@ const inMemoryUsers: any[] = [
   }
 ];
 
-let inMemoryAppData: any = null;
+const DATA_FILE_PATH = path.join(process.cwd(), "vbit_database_store.json");
+
+function loadLocalDatabaseStore() {
+  try {
+    if (fs.existsSync(DATA_FILE_PATH)) {
+      const fileContent = fs.readFileSync(DATA_FILE_PATH, "utf-8");
+      const parsed = JSON.parse(fileContent);
+      if (parsed && typeof parsed === "object") {
+        console.log("[Disk Database] Successfully restored database records from vbit_database_store.json!");
+        return parsed;
+      }
+    }
+  } catch (err: any) {
+    console.warn("[Disk Database] Read error:", err.message);
+  }
+  return null;
+}
+
+function saveLocalDatabaseStore(data: any) {
+  try {
+    if (!data) return;
+    fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
+    console.log("[Disk Database] Written latest dataset updates to vbit_database_store.json!");
+  } catch (err: any) {
+    console.warn("[Disk Database] Save error:", err.message);
+  }
+}
+
+let inMemoryAppData: any = loadLocalDatabaseStore();
 
 let inMemoryFinanceData: Record<string, any[]> = {
-  '2026': [
-    { month: 'Jan', revenue: 2850000, expenses: 1950000, netProfit: 900000, margin: '31.5%' },
-    { month: 'Feb', revenue: 3200000, expenses: 2100000, netProfit: 1100000, margin: '34.3%' },
-    { month: 'Mar', revenue: 4100000, expenses: 2650000, netProfit: 1450000, margin: '35.3%' },
-    { month: 'Apr', revenue: 3800000, expenses: 2400000, netProfit: 1400000, margin: '36.8%' },
-    { month: 'May', revenue: 4950000, expenses: 2900000, netProfit: 2050000, margin: '41.4%' },
-    { month: 'Jun', revenue: 5600000, expenses: 3100000, netProfit: 2500000, margin: '44.6%' },
-    { month: 'Jul', revenue: 6420000, expenses: 3580000, netProfit: 2840000, margin: '44.2%' },
-    { month: 'Aug (Est)', revenue: 5800000, expenses: 3200000, netProfit: 2600000, margin: '44.8%' },
-    { month: 'Sep (Est)', revenue: 6100000, expenses: 3400000, netProfit: 2700000, margin: '44.2%' },
-  ],
-  '2025': [
-    { month: 'Jan', revenue: 2200000, expenses: 1600000, netProfit: 600000, margin: '27.2%' },
-    { month: 'Feb', revenue: 2400000, expenses: 1750000, netProfit: 650000, margin: '27.0%' },
-    { month: 'Mar', revenue: 3100000, expenses: 2100000, netProfit: 1000000, margin: '32.2%' },
-    { month: 'Apr', revenue: 2900000, expenses: 1950000, netProfit: 950000, margin: '32.7%' },
-    { month: 'May', revenue: 3800000, expenses: 2400000, netProfit: 1400000, margin: '36.8%' },
-    { month: 'Jun', revenue: 4200000, expenses: 2600000, netProfit: 1600000, margin: '38.0%' },
-    { month: 'Jul', revenue: 4500000, expenses: 2800000, netProfit: 1700000, margin: '37.7%' },
-    { month: 'Aug', revenue: 4600000, expenses: 2900000, netProfit: 1700000, margin: '36.9%' },
-    { month: 'Sep', revenue: 4800000, expenses: 3000000, netProfit: 1800000, margin: '37.5%' },
-  ]
+  '2026': [],
+  '2025': []
 };
 
 async function connectToMongo() {
@@ -176,8 +206,118 @@ async function connectToMongo() {
   }
 }
 
+async function seedAllDataToDatabase() {
+  const globalPayload = {
+    students: seedStudents,
+    admissions: seedAdmissions,
+    nurseryBatches: seedNurseryBatches,
+    cuppingRecords: seedCuppingRecords,
+    agriFarmRecords: seedAgriFarmRecords,
+    feeInvoices: seedFeeInvoices,
+    transactions: seedTransactions,
+    attendance: seedAttendance,
+    examResults: seedExams,
+    auditLogs: seedAuditLogs,
+    vbitCourses: seedVBITCourses,
+    teachers: seedTeachers,
+    courseNotes: seedCourseNotes,
+    courseAssessments: seedCourseAssessments,
+    updatedAt: new Date()
+  };
+
+  const financePayload = {
+    bankAccounts: seedFinanceBankAccounts,
+    ledgerAccounts: seedFinanceLedgerCOA,
+    transactions: [],
+    pettyVouchers: [],
+    pettyReplenishments: [],
+    reconciliationFeeds: [],
+    supplierBills: [],
+    taxScheduleData: [],
+    departmentBudgets: [],
+    updatedAt: new Date()
+  };
+
+  inMemoryAppData = globalPayload;
+  (inMemoryFinanceData as any) = {
+    '2026': seedFinanceMonthlyData2026,
+    '2025': seedFinanceMonthlyData2025
+  };
+
+  if (isMongoConnected) {
+    try {
+      // Seed Users
+      for (const u of seedUsers) {
+        await (MongoUser as any).findOneAndUpdate(
+          { email: u.email },
+          { ...u },
+          { upsert: true, new: true }
+        );
+      }
+
+      // Seed Global AppData
+      await (MongoAppData as any).findOneAndUpdate(
+        { key: "vbit_global_dataset" },
+        { ...globalPayload, key: "vbit_global_dataset" },
+        { upsert: true, new: true }
+      );
+
+      // Seed Finance Master
+      await (MongoAppData as any).findOneAndUpdate(
+        { key: "vbit_finance_master" },
+        { key: "vbit_finance_master", financeData: financePayload, updatedAt: new Date() },
+        { upsert: true, new: true }
+      );
+
+      // Seed Finance Monthly Data
+      await (MongoFinanceMonthlyData as any).findOneAndUpdate(
+        { year: "2026" },
+        { year: "2026", months: seedFinanceMonthlyData2026, updatedAt: new Date() },
+        { upsert: true, new: true }
+      );
+
+      await (MongoFinanceMonthlyData as any).findOneAndUpdate(
+        { year: "2025" },
+        { year: "2025", months: seedFinanceMonthlyData2025, updatedAt: new Date() },
+        { upsert: true, new: true }
+      );
+      console.log("[Seed Engine] Successfully seeded institutional datasets to MongoDB Atlas!");
+    } catch (err: any) {
+      console.error("[Seed Engine] Mongo seed warning:", err.message);
+    }
+  } else {
+    console.log("[Seed Engine] Successfully seeded institutional datasets to local persistent engine!");
+  }
+
+  return {
+    success: true,
+    message: isMongoConnected
+      ? "All institutional data successfully seeded to MongoDB Atlas database!"
+      : "All institutional data successfully seeded to local persistent engine!",
+    storageType: isMongoConnected ? "MongoDB Atlas" : "Local Persistent Engine",
+    seededCounts: {
+      users: seedUsers.length,
+      students: seedStudents.length,
+      admissions: seedAdmissions.length,
+      nurseryBatches: seedNurseryBatches.length,
+      cuppingRecords: seedCuppingRecords.length,
+      agriFarmRecords: seedAgriFarmRecords.length,
+      feeInvoices: seedFeeInvoices.length,
+      transactions: seedTransactions.length,
+      bankAccounts: seedFinanceBankAccounts.length,
+      ledgerAccounts: seedFinanceLedgerCOA.length
+    }
+  };
+}
+
 async function startServer() {
   await connectToMongo();
+  if (!inMemoryAppData) {
+    console.log("[Server Startup] No existing database store found. Seeding initial institutional data...");
+    await seedAllDataToDatabase();
+  } else {
+    console.log(`[Server Startup] Database store active with ${inMemoryAppData.students?.length || 0} students and ${inMemoryAppData.teachers?.length || 0} lecturers.`);
+  }
 
   const app = express();
   const PORT = 3000;
@@ -202,7 +342,7 @@ async function startServer() {
   app.get("/api/health", (_req, res) => {
     res.json({
       status: "online",
-      institution: "VBIT School of Coffee & Agribusiness",
+      institution: "Vibit Agricultural Training College (VATC)",
       timestamp: new Date().toISOString(),
       aiAvailable: !!apiKey,
       mongo: {
@@ -233,6 +373,81 @@ async function startServer() {
         ? "MongoDB Atlas is active and connected!"
         : "Set MONGODB_URI in your environment variables to link your live MongoDB Atlas cluster."
     });
+  });
+
+  // Database Seed Endpoint (POST & GET) - Seeds all institutional datasets into MongoDB Atlas / Memory
+  app.post("/api/seed", async (_req, res) => {
+    try {
+      const result = await seedAllDataToDatabase();
+      return res.json(result);
+    } catch (err: any) {
+      console.error("[Seed Endpoint Error]:", err);
+      return res.status(500).json({ success: false, message: err.message || "Seeding database failed" });
+    }
+  });
+
+  app.get("/api/seed", async (_req, res) => {
+    try {
+      const result = await seedAllDataToDatabase();
+      return res.json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message || "Seeding database failed" });
+    }
+  });
+
+  // Clear Database Endpoint - Reset all record collections to empty
+  app.post("/api/clear-all-data", async (_req, res) => {
+    try {
+      const emptyGlobal = {
+        students: [],
+        admissions: [],
+        nurseryBatches: [],
+        cuppingRecords: [],
+        agriFarmRecords: [],
+        feeInvoices: [],
+        transactions: [],
+        attendance: [],
+        examResults: [],
+        auditLogs: [],
+        vbitCourses: [],
+        teachers: [],
+        courseNotes: [],
+        courseAssessments: [],
+        updatedAt: new Date()
+      };
+      const emptyFinance = {
+        bankAccounts: [],
+        ledgerAccounts: [],
+        transactions: [],
+        pettyVouchers: [],
+        pettyReplenishments: [],
+        reconciliationFeeds: [],
+        supplierBills: [],
+        taxScheduleData: [],
+        departmentBudgets: [],
+        updatedAt: new Date()
+      };
+
+      inMemoryAppData = emptyGlobal;
+      (inMemoryFinanceData as any) = { '2026': [], '2025': [] };
+
+      if (isMongoConnected) {
+        await (MongoAppData as any).findOneAndUpdate(
+          { key: "vbit_global_dataset" },
+          { ...emptyGlobal, key: "vbit_global_dataset" },
+          { upsert: true, new: true }
+        );
+        await (MongoAppData as any).findOneAndUpdate(
+          { key: "vbit_finance_master" },
+          { key: "vbit_finance_master", financeData: emptyFinance, updatedAt: new Date() },
+          { upsert: true, new: true }
+        );
+      }
+
+      return res.json({ success: true, message: "All static and stored records cleared successfully. Database is clean." });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
   });
 
   // --- MongoDB User-Scoped Query Middleware Endpoints ---
@@ -569,10 +784,13 @@ async function startServer() {
           { ...payload, key: key, updatedAt: new Date() },
           { upsert: true, new: true }
         );
-        return res.json({ success: true, message: "Institutional records successfully saved to MongoDB Atlas!" });
+        inMemoryAppData = { ...payload, updatedAt: new Date() };
+        saveLocalDatabaseStore(inMemoryAppData);
+        return res.json({ success: true, message: "Institutional records successfully saved to MongoDB Atlas & local store!" });
       } else {
         inMemoryAppData = { ...payload, updatedAt: new Date() };
-        return res.json({ success: true, message: "Records synced to local persistent engine!" });
+        saveLocalDatabaseStore(inMemoryAppData);
+        return res.json({ success: true, message: "Records synced to local persistent engine & disk!" });
       }
     } catch (err: any) {
       console.error("Sync error:", err);
@@ -591,6 +809,134 @@ async function startServer() {
         }
       }
       return res.json({ success: true, data: inMemoryAppData });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
+  // Direct REST API Endpoint: GET Students directly from Database
+  app.get("/api/students", async (_req, res) => {
+    try {
+      if (isMongoConnected) {
+        const doc = await (MongoAppData as any).findOne({ key: "vbit_global_dataset" });
+        if (doc && doc.students) {
+          return res.json({ success: true, source: "MongoDB Atlas", count: doc.students.length, students: doc.students });
+        }
+      }
+      const memStudents = inMemoryAppData?.students || seedStudents;
+      return res.json({ success: true, source: "Local Persistent Engine", count: memStudents.length, students: memStudents });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
+  // Direct REST API Endpoint: POST Student directly to Database
+  app.post("/api/students", async (req, res) => {
+    try {
+      const studentData = req.body;
+      if (!studentData || !studentData.fullName) {
+        return res.status(400).json({ success: false, message: "Invalid student payload" });
+      }
+
+      // Read current global dataset
+      let currentDoc: any = null;
+      if (isMongoConnected) {
+        currentDoc = await (MongoAppData as any).findOne({ key: "vbit_global_dataset" });
+      }
+      const existingStudents = currentDoc?.students || inMemoryAppData?.students || seedStudents;
+      
+      // Upsert student
+      const index = existingStudents.findIndex((s: any) => s.id === studentData.id || s.regNo === studentData.regNo);
+      let updatedStudents = [...existingStudents];
+      if (index >= 0) {
+        updatedStudents[index] = { ...updatedStudents[index], ...studentData };
+      } else {
+        updatedStudents = [studentData, ...updatedStudents];
+      }
+
+      if (isMongoConnected) {
+        await (MongoAppData as any).findOneAndUpdate(
+          { key: "vbit_global_dataset" },
+          { $set: { students: updatedStudents, updatedAt: new Date() } },
+          { upsert: true, new: true }
+        );
+      }
+      if (!inMemoryAppData) {
+        inMemoryAppData = { students: updatedStudents };
+      } else {
+        inMemoryAppData.students = updatedStudents;
+      }
+      saveLocalDatabaseStore(inMemoryAppData);
+
+      return res.json({
+        success: true,
+        message: `Student '${studentData.fullName}' successfully written directly to database!`,
+        dbType: isMongoConnected ? "MongoDB Atlas" : "Local Persistent Engine",
+        student: studentData
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
+  // Direct REST API Endpoint: GET Teachers / Lecturers directly from Database
+  app.get("/api/teachers", async (_req, res) => {
+    try {
+      if (isMongoConnected) {
+        const doc = await (MongoAppData as any).findOne({ key: "vbit_global_dataset" });
+        if (doc && doc.teachers) {
+          return res.json({ success: true, source: "MongoDB Atlas", count: doc.teachers.length, teachers: doc.teachers });
+        }
+      }
+      const memTeachers = inMemoryAppData?.teachers || seedTeachers;
+      return res.json({ success: true, source: "Local Persistent Engine", count: memTeachers.length, teachers: memTeachers });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
+  // Direct REST API Endpoint: POST Teacher / Lecturer directly to Database
+  app.post("/api/teachers", async (req, res) => {
+    try {
+      const teacherData = req.body;
+      if (!teacherData || !teacherData.fullName) {
+        return res.status(400).json({ success: false, message: "Invalid teacher / lecturer payload" });
+      }
+
+      let currentDoc: any = null;
+      if (isMongoConnected) {
+        currentDoc = await (MongoAppData as any).findOne({ key: "vbit_global_dataset" });
+      }
+      const existingTeachers = currentDoc?.teachers || inMemoryAppData?.teachers || seedTeachers;
+
+      const index = existingTeachers.findIndex((t: any) => t.id === teacherData.id || t.email === teacherData.email);
+      let updatedTeachers = [...existingTeachers];
+      if (index >= 0) {
+        updatedTeachers[index] = { ...updatedTeachers[index], ...teacherData };
+      } else {
+        updatedTeachers = [teacherData, ...updatedTeachers];
+      }
+
+      if (isMongoConnected) {
+        await (MongoAppData as any).findOneAndUpdate(
+          { key: "vbit_global_dataset" },
+          { $set: { teachers: updatedTeachers, updatedAt: new Date() } },
+          { upsert: true, new: true }
+        );
+      }
+      if (!inMemoryAppData) {
+        inMemoryAppData = { teachers: updatedTeachers };
+      } else {
+        inMemoryAppData.teachers = updatedTeachers;
+      }
+      saveLocalDatabaseStore(inMemoryAppData);
+
+      return res.json({
+        success: true,
+        message: `Lecturer / Teacher '${teacherData.fullName}' written directly to database!`,
+        dbType: isMongoConnected ? "MongoDB Atlas" : "Local Persistent Engine",
+        teacher: teacherData
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err.message });
     }
@@ -763,7 +1109,7 @@ async function startServer() {
         model: "gemini-3.6-flash",
         contents: prompt || "Provide a summary of TVET Coffee Technology CBET curriculum requirements in Kenya.",
         config: {
-          systemInstruction: systemInstruction || "You are the VBIT School of Coffee & Agribusiness AI Academic Advisor and System Assistant. Provide helpful, accurate, professional guidance regarding TVET CBET Level 4-6 programs, coffee cupping (SCA standards), nursery management, agribusiness, fee structures, and academic administration in Kenya.",
+          systemInstruction: systemInstruction || "You are the Vibit Agricultural Training College (VATC) AI Academic Advisor and System Assistant. Provide helpful, accurate, professional guidance regarding TVET CBET Level 4-6 programs, coffee cupping (SCA standards), nursery management, agribusiness, fee structures, and academic administration in Kenya.",
           temperature: 0.7,
         },
       });

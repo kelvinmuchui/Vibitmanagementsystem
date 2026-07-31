@@ -45,7 +45,7 @@ export function printPDFReport(title: string, headers: string[], rows: (string |
     <!DOCTYPE html>
     <html>
       <head>
-        <title>${title} - VBIT School of Coffee & Agribusiness</title>
+        <title>${title} - Vibit Agricultural Training College (VATC)</title>
         <style>
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 24px; color: #1a1a1a; }
           .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #2E7D32; padding-bottom: 12px; margin-bottom: 20px; }
@@ -62,13 +62,13 @@ export function printPDFReport(title: string, headers: string[], rows: (string |
       <body>
         <div class="header">
           <div>
-            <div class="title">VBIT SCHOOL OF COFFEE & AGRIBUSINESS</div>
+            <div class="title">VIBIT AGRICULTURAL TRAINING COLLEGE (VATC)</div>
             <div class="subtitle">Official TVET Academic & Enterprise Report: ${title}</div>
           </div>
           <div class="meta">
             <div>Date Generated: ${new Date().toLocaleDateString()}</div>
             <div>Time: ${new Date().toLocaleTimeString()}</div>
-            <div>Auth: VBIT TVET Management System</div>
+            <div>Auth: VATC TVET Management System</div>
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export function printPDFReport(title: string, headers: string[], rows: (string |
         </table>
 
         <div class="footer">
-          VBIT TVET Institution • Ministry of Education & TVETA Compliant • Kenya Data Protection Act Certified
+          Vibit Agricultural Training College (VATC) • Ministry of Education & TVETA Compliant • Kenya Data Protection Act Certified
         </div>
 
         <script>

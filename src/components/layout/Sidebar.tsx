@@ -107,10 +107,10 @@ export const Sidebar: React.FC = () => {
           </div>
           <div className="flex flex-col truncate">
             <span className="text-sm font-bold tracking-tight text-[#4A2C11] dark:text-amber-400 truncate">
-              VBIT SCHOOL
+              VATC COLLEGE
             </span>
             <span className="text-[10px] text-amber-800 dark:text-amber-300 font-semibold uppercase tracking-widest truncate">
-              Coffee & Agribusiness
+              Vibit Agricultural Training
             </span>
           </div>
         </div>

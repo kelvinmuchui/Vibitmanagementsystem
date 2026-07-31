@@ -124,7 +124,7 @@ export const SuperAdminDashboard: React.FC = () => {
             Institutional Infrastructure & System Governance
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-            Full authority dashboard for VBIT School of Coffee & Agribusiness. Manage database security, RBAC credentials, admissions engine, M-Pesa API gateways, and CBET compliance logs.
+            Full authority dashboard for Vibit Agricultural Training College (VATC). Manage database security, RBAC credentials, admissions engine, M-Pesa API gateways, and CBET compliance logs.
           </p>
         </div>
 

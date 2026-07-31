@@ -45,6 +45,7 @@ export interface Student {
   id: string;
   regNo: string;
   fullName: string;
+  cohort?: string;
   gender: 'Male' | 'Female' | 'Other';
   nationalId: string;
   phone: string;
