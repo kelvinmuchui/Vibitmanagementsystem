@@ -1,20 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '../../utils/apiClient';
+import { useApp } from '../../context/AppContext';
 import {
   Mic,
   MicOff,
   Sparkles,
   Save,
   Trash2,
-  Send,
   MapPin,
   User,
   AlertCircle,
   CheckCircle2,
   FileText,
   Clock,
-  Radio,
   Volume2,
-  RefreshCw,
   Share2,
   Tag
 } from 'lucide-react';
@@ -39,6 +38,7 @@ interface VoiceFieldReportRecorderProps {
 }
 
 export const VoiceFieldReportRecorder: React.FC<VoiceFieldReportRecorderProps> = ({ onForwardToSms }) => {
+  const { activeUser } = useApp();
   const [isRecording, setIsRecording] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
@@ -46,11 +46,12 @@ export const VoiceFieldReportRecorder: React.FC<VoiceFieldReportRecorderProps> =
   const [audioLevel, setAudioLevel] = useState(0);
 
   // Form Metadata
-  const [reporterName, setReporterName] = useState('Agronomist Joseph Mwangi (Extension Unit #4)');
-  const [stationLocation, setStationLocation] = useState('Nyeri Farmers Co-op - Mahiga Factory');
+  const [reporterName, setReporterName] = useState(activeUser?.name || '');
+  const [stationLocation, setStationLocation] = useState('');
   const [category, setCategory] = useState<FieldReport['category']>('Pest & Disease Alert');
   const [priority, setPriority] = useState<FieldReport['priority']>('High');
 
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [aiFormatting, setAiFormatting] = useState(false);
   const [structuredOutput, setStructuredOutput] = useState<{
     summary: string;
@@ -58,168 +59,119 @@ export const VoiceFieldReportRecorder: React.FC<VoiceFieldReportRecorderProps> =
     actionRequired: string;
   } | null>(null);
 
-  const [savedReports, setSavedReports] = useState<FieldReport[]>([
-    {
-      id: 'rpt-101',
-      reporterName: 'Chief Agronomist Joseph Mwangi',
-      stationLocation: 'Othaya Co-op - Mahiga Wet Mill',
-      category: 'Pest & Disease Alert',
-      priority: 'Urgent',
-      rawTranscript: 'Inspected Mahiga wet mill block B. Early signs of Coffee Berry Disease CBD observed on 15 percent of ripe cherries due to recent heavy rainfall. Farmers advise spraying copper-based fungicide within 48 hours.',
-      structuredReport: {
-        summary: 'Outbreak of Coffee Berry Disease (CBD) detected in Mahiga wet mill block B following heavy rain.',
-        keyFindings: [
-          '15% infestation rate on ripening coffee cherries',
-          'Immediate weather humidity favoring fungal spore proliferation'
-        ],
-        actionRequired: 'Dispatch emergency copper fungicide advisory via SMS to all 120 registered cooperative farmers.'
-      },
-      timestamp: 'Today, 08:30 AM'
-    },
-    {
-      id: 'rpt-102',
-      reporterName: 'Field Inspector Grace Wanjiku',
-      stationLocation: 'Thika Demonstration Farm & Nursery',
-      category: 'Cherry Harvest Yield',
-      priority: 'Normal',
-      rawTranscript: 'Completed batch grading for SL28 varieties. Brix level measured at 22 degrees, ideal sugar concentration for washed processing. Anticipating 12 tons yield this week.',
-      structuredReport: {
-        summary: 'SL28 Cherry harvest reaching peak ripeness with optimal Brix readings.',
-        keyFindings: [
-          '22° Brix sugar level recorded across sample batches',
-          'Estimated 12 Metric Tons harvest ready for pulping'
-        ],
-        actionRequired: 'Reserve Wet Mill Pulper #2 and alert fermentation team for night shift processing.'
-      },
-      timestamp: 'Yesterday, 03:15 PM'
-    }
-  ]);
+  const [savedReports, setSavedReports] = useState<FieldReport[]>([]);
 
   const recognitionRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    // Check SpeechRecognition support
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setSpeechSupported(false);
     }
+    apiFetch('/api/operations/field-reports')
+      .then((res) => {
+        if (res.success && Array.isArray(res.reports)) {
+          setSavedReports(res.reports);
+        }
+      })
+      .catch(() => {
+        // leave empty if unauthenticated
+      });
   }, []);
 
   // Handle Speech Recognition Toggle
   const startSpeechRecognition = async () => {
-    setSpeechSupported(true);
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
+    if (!SpeechRecognition) {
+      setSpeechSupported(false);
+      setSaveNotice('Browser Speech Recognition is unavailable here. Please type your field inspection notes directly below.');
+      setTimeout(() => setSaveNotice(null), 5000);
+      return;
+    }
 
-        recognition.onstart = () => {
-          setIsRecording(true);
-        };
+    setSpeechSupported(true);
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
 
-        recognition.onresult = (event: any) => {
-          let currentInterim = '';
-          let finalChunk = '';
+      recognition.onstart = () => {
+        setIsRecording(true);
+      };
 
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              finalChunk += event.results[i][0].transcript;
-            } else {
-              currentInterim += event.results[i][0].transcript;
-            }
-          }
+      recognition.onresult = (event: any) => {
+        let currentInterim = '';
+        let finalChunk = '';
 
-          if (finalChunk) {
-            setTranscript(prev => (prev ? prev + ' ' + finalChunk : finalChunk));
-            setInterimTranscript('');
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalChunk += event.results[i][0].transcript;
           } else {
-            setInterimTranscript(currentInterim);
+            currentInterim += event.results[i][0].transcript;
           }
-        };
-
-        recognition.onerror = (event: any) => {
-          console.warn('Speech recognition error:', event.error);
-          setIsRecording(false);
-        };
-
-        recognition.onend = () => {
-          setIsRecording(false);
-        };
-
-        recognitionRef.current = recognition;
-        recognition.start();
-
-        // Also start audio visualizer
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          streamRef.current = stream;
-          const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-          audioContextRef.current = audioCtx;
-          const source = audioCtx.createMediaStreamSource(stream);
-          const analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 64;
-          source.connect(analyser);
-
-          const dataArray = new Uint8Array(analyser.frequencyBinCount);
-          const updateAudioLevel = () => {
-            if (analyser) {
-              analyser.getByteFrequencyData(dataArray);
-              const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
-              setAudioLevel(avg);
-            }
-            if (streamRef.current) {
-              requestAnimationFrame(updateAudioLevel);
-            }
-          };
-          updateAudioLevel();
-        } catch (e) {
-          console.warn('Microphone audio stream error:', e);
         }
 
-      } catch (err) {
-        console.error('Speech recognition failed to start:', err);
-        fallbackSimulatedVoiceRecording();
-      }
-    } else {
-      fallbackSimulatedVoiceRecording();
-    }
-  };
+        if (finalChunk) {
+          setTranscript(prev => (prev ? prev + ' ' + finalChunk : finalChunk));
+          setInterimTranscript('');
+        } else {
+          setInterimTranscript(currentInterim);
+        }
+      };
 
-  const fallbackSimulatedVoiceRecording = () => {
-    setIsRecording(true);
-    let sampleNotes = [
-      'Field inspection at Kirinyaga West agronomy block.',
-      ' Soil pH tested at 5.8 with healthy nitrogen levels.',
-      ' Recommended adding 50kg organic compost per acre before upcoming October rains.',
-      ' Farmers requesting additional training on grafting Ruiru 11 seedlings.'
-    ];
-    let step = 0;
-
-    const interval = setInterval(() => {
-      if (step < sampleNotes.length) {
-        setTranscript(prev => prev + sampleNotes[step]);
-        setAudioLevel(Math.floor(Math.random() * 60) + 20);
-        step++;
-      } else {
-        clearInterval(interval);
+      recognition.onerror = () => {
         setIsRecording(false);
-        setAudioLevel(0);
+      };
+
+      recognition.onend = () => {
+        setIsRecording(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streamRef.current = stream;
+        const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        audioContextRef.current = audioCtx;
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const updateAudioLevel = () => {
+          if (analyser) {
+            analyser.getByteFrequencyData(dataArray);
+            const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+            setAudioLevel(avg);
+          }
+          if (streamRef.current) {
+            requestAnimationFrame(updateAudioLevel);
+          }
+        };
+        updateAudioLevel();
+      } catch {
+        // microphone stream unavailable
       }
-    }, 1500);
+    } catch {
+      setSpeechSupported(false);
+      setSaveNotice('Could not access microphone speech recognition. Type your field notes in the transcript area.');
+      setTimeout(() => setSaveNotice(null), 5000);
+    }
   };
 
   const stopSpeechRecognition = () => {
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch (e) {
-        console.warn('Error stopping recognition:', e);
+      } catch {
+        // ignore stop error
       }
     }
     if (streamRef.current) {
@@ -242,53 +194,92 @@ export const VoiceFieldReportRecorder: React.FC<VoiceFieldReportRecorderProps> =
     }
   };
 
-  // AI Structure Report
-  const handleAiFormatReport = () => {
-    if (!transcript) return;
+  // AI Structure Report using server-side Gemini endpoint
+  const handleAiFormatReport = async () => {
+    if (!transcript.trim()) return;
     setAiFormatting(true);
-
-    setTimeout(() => {
-      const sentences = transcript.split('.').filter(s => s.trim().length > 0);
-      setStructuredOutput({
-        summary: `Field Report from ${stationLocation}: ${sentences[0] || transcript.slice(0, 80)}.`,
-        keyFindings: [
-          sentences[1] ? sentences[1].trim() : 'Observed current field conditions and crop health status',
-          sentences[2] ? sentences[2].trim() : 'Verified lab & equipment operational status on-site'
-        ],
-        actionRequired: sentences[3] ? sentences[3].trim() : `Follow up with ${category} action plan within 24 hours.`
+    try {
+      const prompt = `Summarize this field report from "${stationLocation || 'VATC Station'}" (${category}, Priority: ${priority}) into strict JSON with keys "summary" (string), "keyFindings" (array of 2-3 short strings), and "actionRequired" (string). Field notes:\n${transcript}`;
+      const res = await apiFetch('/api/ai/chat', {
+        method: 'POST',
+        body: JSON.stringify({ prompt }),
       });
+      const text = String(res.text || '');
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        setStructuredOutput({
+          summary: String(parsed.summary || transcript.slice(0, 120)),
+          keyFindings: Array.isArray(parsed.keyFindings) ? parsed.keyFindings.map(String) : [],
+          actionRequired: String(parsed.actionRequired || 'Pending review'),
+        });
+      } else {
+        const sentences = transcript.split('.').map(s => s.trim()).filter(Boolean);
+        setStructuredOutput({
+          summary: sentences[0] || transcript.slice(0, 120),
+          keyFindings: sentences.slice(1, 3),
+          actionRequired: text.slice(0, 160) || `Follow up under ${category}`,
+        });
+      }
+    } catch {
+      const sentences = transcript.split('.').map(s => s.trim()).filter(Boolean);
+      setStructuredOutput({
+        summary: sentences[0] || transcript.slice(0, 120),
+        keyFindings: sentences.slice(1, 3),
+        actionRequired: `Follow up with ${category} team.`,
+      });
+    } finally {
       setAiFormatting(false);
-    }, 900);
+    }
   };
 
-  // Save Report
-  const handleSaveReport = () => {
-    if (!transcript) return;
+  // Save Report directly to database
+  const handleSaveReport = async () => {
+    const raw = (transcript + (interimTranscript ? ' ' + interimTranscript : '')).trim();
+    if (!raw) return;
 
-    const newRpt: FieldReport = {
-      id: `rpt-${Date.now()}`,
-      reporterName,
-      stationLocation,
+    const payload = {
+      reporterName: reporterName.trim() || activeUser?.name || 'Staff Member',
+      stationLocation: stationLocation.trim() || 'VATC Campus',
       category,
       priority,
-      rawTranscript: transcript + (interimTranscript ? ' ' + interimTranscript : ''),
+      rawTranscript: raw,
       structuredReport: structuredOutput || {
-        summary: transcript.slice(0, 100) + '...',
-        keyFindings: ['Field observation captured via Voice-to-Text mic input'],
-        actionRequired: 'Review by Senior Agronomist and dispatch advice.'
+        summary: raw.slice(0, 120),
+        keyFindings: [],
+        actionRequired: 'Pending review',
       },
-      timestamp: 'Just now'
+      timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
     };
 
-    setSavedReports(prev => [newRpt, ...prev]);
-    setTranscript('');
-    setInterimTranscript('');
-    setStructuredOutput(null);
-    alert('🎉 VOICE FIELD REPORT SAVED!\n\nThe report has been permanently logged in the system records.');
+    try {
+      const res = await apiFetch('/api/operations/field-reports', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (res.success && res.report) {
+        setSavedReports(prev => [res.report, ...prev]);
+        setTranscript('');
+        setInterimTranscript('');
+        setStructuredOutput(null);
+        setSaveNotice('Field report saved to database.');
+      } else {
+        setSaveNotice(res.message || 'Failed to save field report.');
+      }
+    } catch (err: any) {
+      setSaveNotice(err.message || 'Failed to save field report.');
+    }
+    setTimeout(() => setSaveNotice(null), 4000);
   };
 
   return (
     <div className="space-y-6">
+      {saveNotice && (
+        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center space-x-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span>{saveNotice}</span>
+        </div>
+      )}
       {/* Voice Recording Console */}
       <div className="bg-gradient-to-br from-slate-900 via-slate-950 to-stone-900 text-white rounded-2xl p-6 border border-slate-800 shadow-xl space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
@@ -600,7 +591,7 @@ export const VoiceFieldReportRecorder: React.FC<VoiceFieldReportRecorderProps> =
                   <button
                     type="button"
                     onClick={() => {
-                      const msg = `VBIT FIELD REPORT ALERT [${rpt.priority.toUpperCase()}]: ${rpt.stationLocation} - ${rpt.rawTranscript.slice(0, 140)}`;
+                      const msg = `VATC FIELD REPORT ALERT [${rpt.priority.toUpperCase()}]: ${rpt.stationLocation} - ${rpt.rawTranscript.slice(0, 140)}`;
                       onForwardToSms(msg);
                     }}
                     className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl transition-all shadow-xs flex items-center space-x-1.5 border border-amber-300"

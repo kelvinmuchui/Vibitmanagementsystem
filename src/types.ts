@@ -155,12 +155,14 @@ export interface PaymentTransaction {
   studentId: string;
   studentName: string;
   regNo: string;
+  accountRef?: string;
   amount: number;
   paymentMethod: 'M-Pesa STK' | 'Bank Transfer' | 'Airtel Money' | 'Cash' | 'Stripe';
   transactionRef: string;
+  checkoutRequestId?: string;
   phoneNumber?: string;
   date: string;
-  status: 'Completed' | 'Pending' | 'Failed';
+  status: 'Completed' | 'Pending' | 'Failed' | 'Cancelled';
 }
 
 export interface AttendanceRecord {
@@ -184,11 +186,16 @@ export interface ExamResult {
   unitCode: string;
   unitTitle: string;
   cbetLevel: CBETLevel;
-  catScore: number; // out of 30
-  practicalScore: number; // out of 40
-  finalExamScore: number; // out of 30
+  catScore: number; // out of catMax (default 30)
+  practicalScore: number; // out of practicalMax (default 40)
+  finalExamScore: number; // out of examMax (default 30)
+  catMax?: number;
+  practicalMax?: number;
+  examMax?: number;
   totalScore: number; // out of 100
   cbetGrade: 'Competent (C)' | 'Not Yet Competent (NYC)';
+  attemptNumber?: number;
+  feedback?: string;
 }
 
 export interface LMSCourse {

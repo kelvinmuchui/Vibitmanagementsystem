@@ -28,7 +28,7 @@ export const QRCodeScannerModal: React.FC<QRCodeScannerModalProps> = ({
   const [manualInput, setManualInput] = useState<string>('');
 
   const html5QrcodeRef = useRef<Html5Qrcode | null>(null);
-  const readerElementId = 'vbit-qr-reader';
+  const readerElementId = 'vatc-qr-reader';
 
   // Stop scanner safely
   const stopScanner = async () => {
@@ -52,9 +52,11 @@ export const QRCodeScannerModal: React.FC<QRCodeScannerModalProps> = ({
     if (!text) return null;
     const cleanText = text.trim();
 
-    // 1. Check exact regNo match or RegNo inside string
-    const regNoMatch = cleanText.match(/VBIT\/[A-Z]+\/\d+\/\d+/i) || cleanText.match(/RegNo:\s*(VBIT\/[^\s|]+)/i);
-    const extractedRegNo = regNoMatch ? regNoMatch[0].replace(/^RegNo:\s*/i, '').trim() : null;
+    // 1. Check exact regNo match or RegNo inside string (supports VATC/... and legacy VBIT/...)
+    const regNoMatch =
+      cleanText.match(/\b(?:VATC|VBIT)\/[A-Z]+\/\d+\/\d+/i) ||
+      cleanText.match(/RegNo:\s*((?:VATC|VBIT)\/[^\s|]+)/i);
+    const extractedRegNo = regNoMatch ? regNoMatch[1] || regNoMatch[0].replace(/^RegNo:\s*/i, '').trim() : null;
 
     if (extractedRegNo) {
       const matched = students.find(s => s.regNo.toLowerCase() === extractedRegNo.toLowerCase());
@@ -295,11 +297,17 @@ export const QRCodeScannerModal: React.FC<QRCodeScannerModalProps> = ({
               </div>
 
               <div className="flex items-center space-x-3">
-                <img
-                  src={scannedStudent.photoUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250"}
-                  alt={scannedStudent.fullName}
-                  className="w-14 h-14 rounded-xl object-cover border-2 border-emerald-500 shadow-md"
-                />
+                {scannedStudent.photoUrl ? (
+                  <img
+                    src={scannedStudent.photoUrl}
+                    alt={scannedStudent.fullName}
+                    className="w-14 h-14 rounded-xl object-cover border-2 border-emerald-500 shadow-md"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-xl bg-emerald-900 text-emerald-200 border-2 border-emerald-500 shadow-md flex items-center justify-center font-extrabold text-base">
+                    {(scannedStudent.fullName || 'ST').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div className="text-xs space-y-0.5">
                   <div className="font-extrabold text-sm text-white">{scannedStudent.fullName}</div>
                   <div className="text-amber-300 font-mono font-bold">{scannedStudent.regNo}</div>
@@ -345,7 +353,7 @@ export const QRCodeScannerModal: React.FC<QRCodeScannerModalProps> = ({
             <form onSubmit={handleManualSearch} className="flex space-x-2">
               <input
                 type="text"
-                placeholder="e.g. VBIT/CFT/2025/0001 or Faith Mutua"
+                placeholder="Enter Reg No or Student Name"
                 value={manualInput}
                 onChange={e => setManualInput(e.target.value)}
                 className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 font-mono focus:outline-none focus:border-amber-500"

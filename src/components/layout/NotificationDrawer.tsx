@@ -79,7 +79,7 @@ export const NotificationDrawer: React.FC = () => {
 
         {/* Footer */}
         <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[11px] text-center text-slate-500">
-          VBIT Enterprise Real-Time Alert Engine
+          VATC Enterprise Real-Time Alert Engine
         </div>
       </div>
     </div>

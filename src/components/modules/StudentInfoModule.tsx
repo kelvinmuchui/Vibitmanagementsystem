@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useApp } from '../../context/AppContext';
 import { getActiveStudent, generateVBITRegNo } from '../../utils/studentHelper';
+import { apiFetch } from '../../utils/apiClient';
 import { Student, CBETLevel } from '../../types';
 import { ExportButtons } from '../common/ExportButtons';
 import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
@@ -14,25 +15,51 @@ import {
   X,
   Printer,
   ShieldCheck,
-  Phone,
-  Mail,
-  UserCheck,
   Camera,
-  Layers
+  Download,
+  CheckCircle2,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Edit3,
+  Trash2
 } from 'lucide-react';
 
+const PAGE_SIZE = 20;
+
 export const StudentInfoModule: React.FC = () => {
-  const { students, addStudent, vbitCourses, activeRole, activeUser } = useApp();
+  const {
+    students,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    vbitCourses,
+    activeRole,
+    activeUser,
+    hasPermission,
+    uploadDocumentFile
+  } = useApp();
 
   const isStudent = activeRole === 'Student';
+  const canEdit = hasPermission('students', 'canEdit');
+  const canDelete = hasPermission('students', 'canDelete');
   const myStudent = getActiveStudent(activeUser, students);
 
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
   const [selectedCohortFilter, setSelectedCohortFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [selectedStudentForID, setSelectedStudentForID] = useState<Student | null>(null);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState<boolean>(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
+  const [newStatus, setNewStatus] = useState<Student['status']>('Active');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [exportingDpaId, setExportingDpaId] = useState<string | null>(null);
 
   const handleScanSuccess = (student: Student) => {
     setSelectedStudentForID(student);
@@ -53,26 +80,112 @@ export const StudentInfoModule: React.FC = () => {
   const [newCbetLevel, setNewCbetLevel] = useState<CBETLevel>('Level 6 (Diploma)');
   const [newGuardianName, setNewGuardianName] = useState('');
   const [newGuardianPhone, setNewGuardianPhone] = useState('+254 7');
-  const [newPhotoUrl, setNewPhotoUrl] = useState<string>('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250');
+  const [newPhotoUrl, setNewPhotoUrl] = useState<string>('');
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setNewPhotoUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+  useEffect(() => {
+    if (!newProgram && vbitCourses.length > 0) {
+      setNewProgram(vbitCourses[0].title);
     }
+  }, [vbitCourses, newProgram]);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setFeedback({ type: 'error', text: 'Photo size must be under 4 MB.' });
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    setFeedback(null);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const dataUrl = reader.result as string;
+        const publicUrl = await uploadDocumentFile(dataUrl, file.name, 'student-photo');
+        setNewPhotoUrl(publicUrl);
+        setFeedback({ type: 'success', text: `Photo "${file.name}" uploaded to server storage.` });
+      } catch (err: any) {
+        setFeedback({ type: 'error', text: err.message || 'Failed to upload photo to server.' });
+      } finally {
+        setIsUploadingPhoto(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
-  // Auto-update Reg No whenever program or students list changes
+  // Auto-update Reg No whenever program or students list changes (create mode only)
   useEffect(() => {
-    if (newProgram) {
+    if (!editingStudent && newProgram) {
       const generated = generateVBITRegNo(newProgram, students);
       setNewRegNo(generated);
     }
-  }, [newProgram, students]);
+  }, [newProgram, students, editingStudent]);
+
+  const openCreateModal = () => {
+    setFeedback(null);
+    setEditingStudent(null);
+    const prog = vbitCourses[0]?.title || '';
+    setNewProgram(prog);
+    setNewRegNo(prog ? generateVBITRegNo(prog, students) : '');
+    setNewCohort('Jan 2026 Cohort');
+    setCustomCohortText('');
+    setNewFullName('');
+    setNewGender('Female');
+    setNewNationalId('');
+    setNewPhone('+254 7');
+    setNewEmail('');
+    setNewCbetLevel('Level 6 (Diploma)');
+    setNewGuardianName('');
+    setNewGuardianPhone('+254 7');
+    setNewPhotoUrl('');
+    setNewStatus('Active');
+    setIsRegisterModalOpen(true);
+  };
+
+  const openEditModal = (st: Student) => {
+    setFeedback(null);
+    setEditingStudent(st);
+    setNewProgram(st.program);
+    setNewRegNo(st.regNo);
+    const presetCohorts = ['Jan 2026 Cohort', 'May 2026 Cohort', 'Sept 2026 Cohort', 'Cohort 1 - 2026', 'Cohort 2 - 2026'];
+    if (st.cohort && presetCohorts.includes(st.cohort)) {
+      setNewCohort(st.cohort);
+      setCustomCohortText('');
+    } else {
+      setNewCohort('Custom');
+      setCustomCohortText(st.cohort || '');
+    }
+    setNewFullName(st.fullName);
+    setNewGender(st.gender === 'Male' ? 'Male' : 'Female');
+    setNewNationalId(st.nationalId);
+    setNewPhone(st.phone);
+    setNewEmail(st.email);
+    setNewCbetLevel(st.cbetLevel);
+    setNewGuardianName(st.guardianName || '');
+    setNewGuardianPhone(st.guardianPhone || '');
+    setNewPhotoUrl(st.photoUrl || '');
+    setNewStatus(st.status);
+    setIsRegisterModalOpen(true);
+  };
+
+  const handleConfirmDeleteStudent = async () => {
+    if (!deletingStudent) return;
+    setIsSubmitting(true);
+    try {
+      await deleteStudent(deletingStudent.id);
+      setFeedback({ type: 'success', text: `Deleted student ${deletingStudent.fullName} (${deletingStudent.regNo}) from database.` });
+      setDeletingStudent(null);
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to delete student.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedLevel, selectedCohortFilter, searchQuery]);
 
   const baseStudents = isStudent ? [myStudent] : students;
 
@@ -87,26 +200,31 @@ export const StudentInfoModule: React.FC = () => {
     return matchesLevel && matchesCohort && matchesSearch;
   });
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const paginatedStudents = filteredStudents.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newFullName || !newNationalId) {
-      alert('Please fill in required fields');
+    setFeedback(null);
+    if (!newFullName.trim() || !newNationalId.trim()) {
+      setFeedback({ type: 'error', text: 'Full Name and National ID / Passport Number are required.' });
       return;
     }
 
     const finalCohort = newCohort === 'Custom' ? (customCohortText || '2026 Cohort') : newCohort;
     const selectedCourseObj = vbitCourses.find(c => c.title === newProgram);
     const totalFeeAmount = selectedCourseObj ? selectedCourseObj.totalFee : 60000;
+    const sanitizedSlug = newFullName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '.');
 
     const newStd: Student = {
-      id: `std-${Date.now()}`,
+      id: '',
       regNo: newRegNo || generateVBITRegNo(newProgram, students),
-      fullName: newFullName,
+      fullName: newFullName.trim(),
       cohort: finalCohort,
       gender: newGender,
-      nationalId: newNationalId,
-      phone: newPhone,
-      email: newEmail || `${newFullName.toLowerCase().replace(/\s+/g, '.')}@student.vbit.ac.ke`,
+      nationalId: newNationalId.trim(),
+      phone: newPhone.trim(),
+      email: newEmail.trim() || `${sanitizedSlug}@student.vatc.ac.ke`,
       dateOfBirth: '2004-01-01',
       cbetLevel: newCbetLevel,
       program: newProgram,
@@ -116,24 +234,82 @@ export const StudentInfoModule: React.FC = () => {
       totalFees: totalFeeAmount,
       paidFees: 0,
       feeBalance: totalFeeAmount,
-      gpa: 3.50,
-      photoUrl: newPhotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
-      guardianName: newGuardianName || 'Parent / Guardian',
-      guardianPhone: newGuardianPhone,
+      gpa: 0,
+      photoUrl: newPhotoUrl.trim(),
+      guardianName: newGuardianName.trim() || 'Parent / Guardian',
+      guardianPhone: newGuardianPhone.trim(),
       medicalConditions: 'None',
       admissionDate: new Date().toISOString().slice(0, 10),
-      qrCodeData: `VBIT-STD-${Date.now()}-${newRegNo}`
+      qrCodeData: `VATC-STD-${Date.now()}-${newRegNo}`
     };
 
-    addStudent(newStd);
-    setIsRegisterModalOpen(false);
-    setNewFullName('');
-    setNewNationalId('');
-    alert(`Student ${newFullName} registered successfully under ${finalCohort} with Reg No: ${newStd.regNo}`);
+    setIsSubmitting(true);
+    try {
+      if (editingStudent) {
+        await updateStudent({
+          ...editingStudent,
+          regNo: newRegNo.trim() || editingStudent.regNo,
+          fullName: newFullName.trim(),
+          cohort: finalCohort,
+          gender: newGender,
+          nationalId: newNationalId.trim(),
+          phone: newPhone.trim(),
+          email: newEmail.trim() || editingStudent.email,
+          cbetLevel: newCbetLevel,
+          program: newProgram,
+          status: newStatus,
+          photoUrl: newPhotoUrl.trim(),
+          guardianName: newGuardianName.trim(),
+          guardianPhone: newGuardianPhone.trim(),
+        });
+        setIsRegisterModalOpen(false);
+        setEditingStudent(null);
+        setFeedback({
+          type: 'success',
+          text: `Updated student ${newFullName.trim()} directly in database.`
+        });
+      } else {
+        const res = await addStudent(newStd);
+        if (res.success && res.student) {
+          setIsRegisterModalOpen(false);
+          setNewFullName('');
+          setNewNationalId('');
+          setNewEmail('');
+          setFeedback({
+            type: 'success',
+            text: `Student ${res.student.fullName} registered under ${finalCohort} (${res.student.regNo}) with initial fee invoice posted to Ledger.`
+          });
+        } else {
+          setFeedback({ type: 'error', text: res.message || 'Registration failed.' });
+        }
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to save student record.' });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handlePrintIDCard = () => {
-    window.print();
+  const handleDpaExport = async (student: Student) => {
+    setExportingDpaId(student.id);
+    setFeedback(null);
+    try {
+      const data = await apiFetch(`/api/students/${student.id}/dpa-export`);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `VATC_DPA2019_${student.regNo.replace(/\//g, '_')}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setFeedback({ type: 'success', text: `Exported Kenya DPA 2019 subject package for ${student.fullName}.` });
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to export DPA 2019 data.' });
+    } finally {
+      setExportingDpaId(null);
+    }
   };
 
   return (
@@ -143,7 +319,7 @@ export const StudentInfoModule: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
             <Users className="w-4 h-4" />
-            <span>Student Information System (SIS)</span>
+            <span>VATC Student Information System (SIS)</span>
           </div>
           <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight mt-0.5">
             Student Management & Digital ID Cards
@@ -158,11 +334,11 @@ export const StudentInfoModule: React.FC = () => {
             <Camera className="w-4 h-4 text-slate-950" />
             <span>Scan ID Camera</span>
           </button>
-          <ExportButtons title="VBIT_Students_List" data={filteredStudents} />
-          {!isStudent && (
+          <ExportButtons title="VATC_Students_List" data={filteredStudents} />
+          {!isStudent && canEdit && (
             <button
-              onClick={() => setIsRegisterModalOpen(true)}
-              className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md transition-all"
+              onClick={openCreateModal}
+              className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Register Student</span>
@@ -173,6 +349,28 @@ export const StudentInfoModule: React.FC = () => {
 
       {/* Database Sync Bar */}
       <DatabaseSyncBar moduleTitle="Student SIS & Registration" />
+
+      {feedback && !isRegisterModalOpen && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-600 p-1">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-3">
@@ -237,22 +435,28 @@ export const StudentInfoModule: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-              {filteredStudents.length === 0 ? (
+              {paginatedStudents.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-slate-400 font-medium">
-                    No registered students found. Click "Register Student" above to add a new student.
+                    No registered students found matching current filters.
                   </td>
                 </tr>
               ) : (
-                filteredStudents.map((st) => (
+                paginatedStudents.map((st) => (
                   <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                     <td className="p-3.5">
                       <div className="flex items-center space-x-3">
-                        <img
-                          src={st.photoUrl}
-                          alt={st.fullName}
-                          className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                        />
+                        {st.photoUrl ? (
+                          <img
+                            src={st.photoUrl}
+                            alt={st.fullName}
+                            className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-[10px] font-bold shrink-0">
+                            {(st.fullName || 'ST').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')}
+                          </div>
+                        )}
                         <div>
                           <div className="font-bold text-slate-900 dark:text-slate-100">{st.fullName}</div>
                           <div className="text-[10px] text-slate-400">ID: {st.nationalId} • {st.phone}</div>
@@ -279,7 +483,7 @@ export const StudentInfoModule: React.FC = () => {
                       )}
                     </td>
                     <td className="p-3.5 font-bold font-mono">
-                      {st.gpa.toFixed(2)}
+                      {(st.gpa || 0).toFixed(2)}
                     </td>
                     <td className="p-3.5">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
@@ -287,13 +491,44 @@ export const StudentInfoModule: React.FC = () => {
                       </span>
                     </td>
                     <td className="p-3.5 text-right">
-                      <button
-                        onClick={() => setSelectedStudentForID(st)}
-                        className="flex items-center space-x-1 ml-auto px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 rounded-lg border border-amber-200 dark:border-amber-800 transition-all"
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        <span>Digital ID Card</span>
-                      </button>
+                      <div className="inline-flex items-center space-x-1.5">
+                        {!isStudent && canEdit && (
+                          <button
+                            onClick={() => openEditModal(st)}
+                            title="Edit Student Record"
+                            className="inline-flex items-center space-x-1 px-2 py-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 rounded-lg border border-blue-200 dark:border-blue-800 transition-all cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {!isStudent && canDelete && (
+                          <button
+                            onClick={() => setDeletingStudent(st)}
+                            title="Delete Student Record"
+                            className="inline-flex items-center space-x-1 px-2 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg border border-rose-200 dark:border-rose-800 transition-all cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Delete</span>
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDpaExport(st)}
+                          disabled={exportingDpaId === st.id}
+                          title="Export Subject Data (Kenya DPA 2019)"
+                          className="inline-flex items-center space-x-1 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 transition-all cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>{exportingDpaId === st.id ? '...' : 'DPA'}</span>
+                        </button>
+                        <button
+                          onClick={() => setSelectedStudentForID(st)}
+                          className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 rounded-lg border border-amber-200 dark:border-amber-800 transition-all cursor-pointer"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>ID</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -301,6 +536,32 @@ export const StudentInfoModule: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Footer */}
+        {filteredStudents.length > PAGE_SIZE && (
+          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredStudents.length)} of {filteredStudents.length} students
+            </span>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="font-bold">Page {currentPage} / {totalPages}</span>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Digital Student ID Card Modal */}
@@ -319,31 +580,37 @@ export const StudentInfoModule: React.FC = () => {
                 Official Digital Identity
               </span>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                Student ID Card
+                VATC Student ID Card
               </h3>
             </div>
 
             {/* High-Fidelity Printable ID Card */}
-            <div className="bg-gradient-to-br from-emerald-900 via-slate-900 to-amber-950 text-white rounded-2xl p-5 border-2 border-amber-400/50 shadow-xl space-y-4">
+            <div className="bg-gradient-to-br from-[#4A2C11] via-slate-900 to-emerald-950 text-white rounded-2xl p-5 border-2 border-amber-400/50 shadow-xl space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div className="flex items-center space-x-2">
                   <div className="w-7 h-7 rounded-lg bg-amber-400 text-slate-950 font-extrabold flex items-center justify-center text-xs">
-                    VBIT
+                    VATC
                   </div>
                   <div>
-                    <div className="text-xs font-bold leading-tight">VBIT SCHOOL OF COFFEE & AGRIBUSINESS</div>
-                    <div className="text-[9px] text-amber-300">TVET Institution • Kenya</div>
+                    <div className="text-xs font-bold leading-tight">VIBIT AGRICULTURAL TRAINING COLLEGE</div>
+                    <div className="text-[9px] text-amber-300">TVETA Accredited Institution • Kenya</div>
                   </div>
                 </div>
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
               </div>
 
               <div className="flex items-center space-x-4">
-                <img
-                  src={selectedStudentForID.photoUrl}
-                  alt={selectedStudentForID.fullName}
-                  className="w-20 h-20 rounded-xl object-cover border-2 border-amber-400 shadow-md shrink-0"
-                />
+                {selectedStudentForID.photoUrl ? (
+                  <img
+                    src={selectedStudentForID.photoUrl}
+                    alt={selectedStudentForID.fullName}
+                    className="w-20 h-20 rounded-xl object-cover border-2 border-amber-400 shadow-md shrink-0"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-xl bg-amber-500/20 text-amber-200 border-2 border-amber-400 shadow-md shrink-0 flex items-center justify-center font-extrabold text-xl">
+                    {(selectedStudentForID.fullName || 'ST').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')}
+                  </div>
+                )}
                 <div className="space-y-1 min-w-0">
                   <div className="text-sm font-bold truncate text-amber-200">{selectedStudentForID.fullName}</div>
                   <div className="text-[11px] font-mono text-emerald-300 font-semibold">{selectedStudentForID.regNo}</div>
@@ -360,8 +627,8 @@ export const StudentInfoModule: React.FC = () => {
 
                 {/* Real Scan-Ready QR Code */}
                 <div className="w-16 h-16 bg-white p-1 rounded-lg flex items-center justify-center shadow-inner shrink-0">
-                  <QRCodeSVG 
-                    value={selectedStudentForID.qrCodeData || `Name: ${selectedStudentForID.fullName} | RegNo: ${selectedStudentForID.regNo}`} 
+                  <QRCodeSVG
+                    value={selectedStudentForID.qrCodeData || `Name: ${selectedStudentForID.fullName} | RegNo: ${selectedStudentForID.regNo}`}
                     size={56}
                     level="M"
                   />
@@ -371,7 +638,7 @@ export const StudentInfoModule: React.FC = () => {
 
             <div className="mt-5 flex items-center justify-end space-x-3">
               <button
-                onClick={handlePrintIDCard}
+                onClick={() => window.print()}
                 className="flex items-center space-x-2 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-md w-full justify-center"
               >
                 <Printer className="w-4 h-4" />
@@ -394,16 +661,33 @@ export const StudentInfoModule: React.FC = () => {
             </button>
 
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-2">
-              Register New TVET Student
+              {editingStudent ? `Edit Student: ${editingStudent.fullName}` : 'Register New VATC Student'}
             </h3>
 
             <div className="mb-4">
               <DatabaseSyncBar compact moduleTitle="Student Registration Database Sync" />
             </div>
 
+            {feedback && (
+              <div
+                className={`mb-3 p-2.5 rounded-xl border text-xs font-bold flex items-center space-x-2 ${
+                  feedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+
             <form onSubmit={handleRegisterSubmit} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Select VBIT Course *</label>
+                <label className="block font-semibold mb-1">Select VATC Course *</label>
                 <select
                   value={newProgram}
                   onChange={e => setNewProgram(e.target.value)}
@@ -431,9 +715,6 @@ export const StudentInfoModule: React.FC = () => {
                   className="w-full p-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-emerald-700 dark:text-emerald-400 font-bold"
                   placeholder="e.g. VATC/MC/001/2026"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">
-                  Auto-formatted as <code className="text-emerald-600 dark:text-emerald-400 font-bold">VATC/&lt;COURSE_CODE&gt;/&lt;NUMBER&gt;/2026</code> (e.g. <code className="text-amber-600 font-bold">VATC/MC/001/2026</code> for Mixology).
-                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -517,6 +798,19 @@ export const StudentInfoModule: React.FC = () => {
                 </div>
 
                 <div>
+                  <label className="block font-semibold mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={e => setNewEmail(e.target.value)}
+                    placeholder="name@student.vatc.ac.ke"
+                    className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="block font-semibold mb-1">CBET Level</label>
                   <select
                     value={newCbetLevel}
@@ -528,9 +822,7 @@ export const StudentInfoModule: React.FC = () => {
                     <option value="Level 4 (Artisan Certificate)">Level 4 (Artisan Certificate)</option>
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Guardian Name</label>
                   <input
@@ -541,16 +833,16 @@ export const StudentInfoModule: React.FC = () => {
                     className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block font-semibold mb-1">Guardian Phone</label>
-                  <input
-                    type="text"
-                    value={newGuardianPhone}
-                    onChange={e => setNewGuardianPhone(e.target.value)}
-                    className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
-                  />
-                </div>
+              <div>
+                <label className="block font-semibold mb-1">Guardian Phone</label>
+                <input
+                  type="text"
+                  value={newGuardianPhone}
+                  onChange={e => setNewGuardianPhone(e.target.value)}
+                  className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
               </div>
 
               {/* Student Photo Upload & Live Preview Section */}
@@ -559,31 +851,36 @@ export const StudentInfoModule: React.FC = () => {
                   <label className="block font-bold text-emerald-900 dark:text-emerald-300">
                     Student Passport Photo *
                   </label>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
-                    Upload image file or enter URL
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center space-x-1">
+                    {isUploadingPhoto && <Loader2 className="w-3 h-3 animate-spin" />}
+                    <span>{isUploadingPhoto ? 'Uploading to server...' : 'Saved via Server Storage API'}</span>
                   </span>
                 </div>
 
                 <div className="flex items-center space-x-3">
                   <div className="relative group">
-                    <img
-                      src={newPhotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=250'}
-                      alt="Student Preview"
-                      className="w-14 h-14 rounded-xl object-cover border-2 border-emerald-600 dark:border-emerald-400 shadow-xs"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=250';
-                      }}
-                    />
+                    {newPhotoUrl ? (
+                      <img
+                        src={newPhotoUrl}
+                        alt="Student Preview"
+                        className="w-14 h-14 rounded-xl object-cover border-2 border-emerald-600 dark:border-emerald-400 shadow-xs"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border-2 border-dashed border-emerald-600/50 flex items-center justify-center text-[10px] font-bold text-center px-1">
+                        No Photo
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex-1 space-y-1.5">
                     <div>
                       <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-                        Choose local photo file:
+                        Upload local photo file:
                       </label>
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={isUploadingPhoto}
                         onChange={handlePhotoUpload}
                         className="w-full text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-semibold file:bg-emerald-800 file:text-white hover:file:bg-emerald-900 cursor-pointer"
                       />
@@ -600,41 +897,70 @@ export const StudentInfoModule: React.FC = () => {
                     </div>
                   </div>
                 </div>
-
-                {/* Preset Avatars */}
-                <div className="flex items-center space-x-2 pt-1">
-                  <span className="text-[10px] text-slate-500 font-semibold">Quick Presets:</span>
-                  <button
-                    type="button"
-                    onClick={() => setNewPhotoUrl('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250')}
-                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-semibold hover:bg-slate-100"
-                  >
-                    Female Preset 1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewPhotoUrl('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250')}
-                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-semibold hover:bg-slate-100"
-                  >
-                    Male Preset 1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewPhotoUrl('https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=250')}
-                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-semibold hover:bg-slate-100"
-                  >
-                    Female Preset 2
-                  </button>
-                </div>
               </div>
+
+              {editingStudent && (
+                <div>
+                  <label className="block font-semibold mb-1">Enrollment Status</label>
+                  <select
+                    value={newStatus}
+                    onChange={e => setNewStatus(e.target.value as Student['status'])}
+                    className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Suspended">Suspended</option>
+                    <option value="Expelled">Expelled</option>
+                    <option value="Graduated">Graduated</option>
+                    <option value="Transferred">Transferred</option>
+                    <option value="Alumni">Alumni</option>
+                  </select>
+                </div>
+              )}
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white font-bold rounded-xl shadow-md transition-all mt-4"
+                disabled={isSubmitting || isUploadingPhoto}
+                className="w-full py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white font-bold rounded-xl shadow-md transition-all mt-4 disabled:opacity-50 cursor-pointer"
               >
-                Complete Registration
+                {isSubmitting
+                  ? 'Saving to Database...'
+                  : editingStudent
+                  ? 'Save Student Changes'
+                  : 'Complete Registration'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Delete Student Modal */}
+      {deletingStudent && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-md w-full border border-rose-300 dark:border-rose-800 shadow-2xl space-y-4">
+            <div className="flex items-center space-x-2 text-rose-600 font-extrabold text-sm">
+              <AlertTriangle className="w-5 h-5" />
+              <span>Confirm Student Deletion</span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Are you sure you want to permanently remove <b>{deletingStudent.fullName}</b> (<span className="font-mono">{deletingStudent.regNo}</span>) from the database? Unpaid fee invoices and enrollments linked to this student will also be cleaned up.
+            </p>
+            <div className="flex items-center justify-end space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingStudent(null)}
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteStudent}
+                disabled={isSubmitting}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isSubmitting ? 'Deleting...' : 'Delete Student'}
+              </button>
+            </div>
           </div>
         </div>
       )}

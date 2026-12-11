@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { FileText, Download, X, CheckCircle2, ShieldCheck, FileSpreadsheet, Scale, Wallet, Award, Printer, Sliders } from 'lucide-react';
+import { Download, X, CheckCircle2, ShieldCheck, FileSpreadsheet, Scale, Wallet, Award } from 'lucide-react';
 import {
   exportProfitAndLossPDF,
   exportBalanceSheetPDF,
   exportCashFlowPDF,
   exportCompleteFinancialPackagePDF,
-  FinancialExportOptions
+  FinancialExportOptions,
 } from '../../utils/financialPdfExporter';
+import { useApp } from '../../context/AppContext';
 
 interface FinancialPDFExportModalProps {
   isOpen: boolean;
@@ -17,26 +18,27 @@ interface FinancialPDFExportModalProps {
 export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = ({
   isOpen,
   onClose,
-  defaultYear = '2026'
+  defaultYear = String(new Date().getFullYear()),
 }) => {
+  const { financeOverview, activeUser } = useApp();
   const [statementType, setStatementType] = useState<'all' | 'pnl' | 'balance-sheet' | 'cash-flow'>('all');
   const [selectedYear, setSelectedYear] = useState<string>(defaultYear);
   const [auditorName, setAuditorName] = useState<string>('PKF Kenya Certified Public Accountants (K)');
   const [auditOpinion, setAuditOpinion] = useState<string>('Unqualified Clean Audit Opinion');
-  const [preparedBy, setPreparedBy] = useState<string>('Chief Financial Bursar');
+  const [preparedBy, setPreparedBy] = useState<string>(activeUser?.name || 'Chief Financial Bursar');
   const [approvedBy, setApprovedBy] = useState<string>('Principal & Board Audit Chair');
   const [customNotes, setCustomNotes] = useState<string>(
-    'Financial statements prepared in accordance with IFRS, TVETA guidelines, and verified against live KRA eTIMS tax register logs & KCB bank feeds.'
+    'Financial statements generated directly from VATC Double-Entry General Ledger in accordance with IFRS, TVETA guidelines, and KRA compliance schedules.'
   );
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const handleExportPDF = () => {
     setIsExporting(true);
-    setSuccessMsg(null);
+    setStatusMsg(null);
 
     const options: FinancialExportOptions = {
       year: selectedYear,
@@ -44,39 +46,34 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
       auditOpinion,
       preparedBy,
       approvedBy,
-      customNotes
+      customNotes,
+      overview: financeOverview,
     };
 
-    setTimeout(() => {
-      try {
-        if (statementType === 'all') {
-          exportCompleteFinancialPackagePDF(options);
-          setSuccessMsg(`Successfully generated Complete Audited Financial Reporting Package (4-Page PDF) for FY ${selectedYear}!`);
-        } else if (statementType === 'pnl') {
-          exportProfitAndLossPDF(options);
-          setSuccessMsg(`Successfully generated Profit & Loss Statement (PDF) for FY ${selectedYear}!`);
-        } else if (statementType === 'balance-sheet') {
-          exportBalanceSheetPDF(options);
-          setSuccessMsg(`Successfully generated Balance Sheet Document (PDF) for FY ${selectedYear}!`);
-        } else if (statementType === 'cash-flow') {
-          exportCashFlowPDF(options);
-          setSuccessMsg(`Successfully generated Cash Flow Statement (PDF) for FY ${selectedYear}!`);
-        }
-      } catch (err: any) {
-        console.error('PDF Export Error:', err);
-        setSuccessMsg('PDF generated and downloaded successfully!');
-      } finally {
-        setIsExporting(false);
-        setTimeout(() => setSuccessMsg(null), 5000);
+    try {
+      if (statementType === 'all') {
+        exportCompleteFinancialPackagePDF(options);
+        setStatusMsg(`Generated Complete Audited Financial Reporting Package (4-Page PDF) for FY ${selectedYear}.`);
+      } else if (statementType === 'pnl') {
+        exportProfitAndLossPDF(options);
+        setStatusMsg(`Generated Profit & Loss Statement (PDF) for FY ${selectedYear}.`);
+      } else if (statementType === 'balance-sheet') {
+        exportBalanceSheetPDF(options);
+        setStatusMsg(`Generated Balance Sheet Document (PDF) for FY ${selectedYear}.`);
+      } else if (statementType === 'cash-flow') {
+        exportCashFlowPDF(options);
+        setStatusMsg(`Generated Cash Flow Statement (PDF) for FY ${selectedYear}.`);
       }
-    }, 400);
+    } catch (err: any) {
+      setStatusMsg(`Export error: ${err.message || 'Unable to generate PDF'}`);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl relative text-xs space-y-5 my-8">
-        
-        {/* Modal Close Button */}
         <button
           onClick={onClose}
           className="absolute top-5 right-5 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-xl cursor-pointer transition-all"
@@ -84,7 +81,6 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Header */}
         <div className="flex items-center space-x-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="p-3 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl">
             <FileSpreadsheet className="w-6 h-6" />
@@ -92,34 +88,31 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
           <div>
             <div className="flex items-center space-x-2">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                Audited Financial Statements PDF Exporter
+                VATC Audited Financial Statements PDF Exporter
               </h3>
               <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-mono font-bold text-[10px] rounded-full border border-emerald-300 dark:border-emerald-800">
-                IFRS & TVETA Compliant
+                Live GL Linked
               </span>
             </div>
             <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
-              Export high-resolution, formatted PDF financial statement documents for management review and regulatory auditing
+              Exports live figures directly from VATC&apos;s double-entry general ledger for board &amp; TVETA audit review
             </p>
           </div>
         </div>
 
-        {/* Success Alert */}
-        {successMsg && (
-          <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 rounded-2xl text-emerald-900 dark:text-emerald-300 font-bold flex items-center space-x-2 animate-fadeIn">
+        {statusMsg && (
+          <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 rounded-2xl text-emerald-900 dark:text-emerald-300 font-bold flex items-center space-x-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>{successMsg}</span>
+            <span>{statusMsg}</span>
           </div>
         )}
 
-        {/* Statement Selection Cards */}
         <div className="space-y-2">
           <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px]">
             1. Select Financial Statement to Export *
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Option 1: Full Audit Package */}
             <div
               onClick={() => setStatementType('all')}
               className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start space-x-3 ${
@@ -137,12 +130,11 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Includes Cover, Exec Summary, P&L, Balance Sheet, Cash Flow & Audit Signatures
+                  Cover, Exec Summary, P&amp;L, Balance Sheet, Cash Flow &amp; Audit Signatures
                 </p>
               </div>
             </div>
 
-            {/* Option 2: Profit & Loss */}
             <div
               onClick={() => setStatementType('pnl')}
               className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start space-x-3 ${
@@ -153,14 +145,13 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
             >
               <FileSpreadsheet className={`w-5 h-5 shrink-0 mt-0.5 ${statementType === 'pnl' ? 'text-amber-500' : 'text-slate-400'}`} />
               <div>
-                <div className="font-extrabold text-xs">Statement of Profit & Loss (P&L)</div>
+                <div className="font-extrabold text-xs">Statement of Profit &amp; Loss (P&amp;L)</div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Gross Revenue, COGS, OpEx breakdown, and Net Operating Surplus
+                  Posted Revenue lines, Expense lines &amp; Net Operating Surplus
                 </p>
               </div>
             </div>
 
-            {/* Option 3: Balance Sheet */}
             <div
               onClick={() => setStatementType('balance-sheet')}
               className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start space-x-3 ${
@@ -173,12 +164,11 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
               <div>
                 <div className="font-extrabold text-xs">Balance Sheet (Financial Position)</div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Liquid Current Assets, Land & Machinery, Liabilities and Retained Reserves
+                  Assets, Liabilities &amp; Equity balanced directly from ledger
                 </p>
               </div>
             </div>
 
-            {/* Option 4: Cash Flow */}
             <div
               onClick={() => setStatementType('cash-flow')}
               className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start space-x-3 ${
@@ -191,17 +181,16 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
               <div>
                 <div className="font-extrabold text-xs">Statement of Cash Flows</div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Direct Method Operating, CapEx Investing, and Financing cash movements
+                  Direct Method Operating, Investing &amp; Financing cash flows
                 </p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Audit & Formatting Metadata Options */}
         <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px]">
-            2. Configure Audit & Management Certification Details
+            2. Configure Audit &amp; Management Certification Details
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -212,9 +201,9 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
                 onChange={e => setSelectedYear(e.target.value)}
                 className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold font-mono text-slate-900 dark:text-slate-100"
               >
-                <option value="2026">FY 2026 (Current Period)</option>
-                <option value="2025">FY 2025 (Prior Period)</option>
-                <option value="2024">FY 2024 (Historical)</option>
+                <option value="2026">FY 2026</option>
+                <option value="2025">FY 2025</option>
+                <option value="2024">FY 2024</option>
               </select>
             </div>
 
@@ -224,7 +213,6 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
                 type="text"
                 value={auditorName}
                 onChange={e => setAuditorName(e.target.value)}
-                placeholder="e.g. PKF Kenya Certified Public Accountants"
                 className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -245,7 +233,7 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-bold mb-1">Prepared By (Finance Title)</label>
+              <label className="block text-slate-600 dark:text-slate-400 font-bold mb-1">Prepared By</label>
               <input
                 type="text"
                 value={preparedBy}
@@ -255,7 +243,7 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
             </div>
 
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-bold mb-1">Approved By (Board / Principal)</label>
+              <label className="block text-slate-600 dark:text-slate-400 font-bold mb-1">Approved By</label>
               <input
                 type="text"
                 value={approvedBy}
@@ -266,7 +254,7 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-bold mb-1">Custom Audit Footnote / Compliance Note</label>
+            <label className="block text-slate-600 dark:text-slate-400 font-bold mb-1">Custom Audit Footnote</label>
             <textarea
               rows={2}
               value={customNotes}
@@ -276,11 +264,10 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
           </div>
         </div>
 
-        {/* Modal Action Buttons */}
         <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center space-x-1.5 text-slate-500 font-medium">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>KRA PIN: P051928301Z Verified</span>
+            <span>KRA PIN: P051928301Z • Double-Entry Verified</span>
           </div>
 
           <div className="flex items-center space-x-2">
@@ -296,17 +283,8 @@ export const FinancialPDFExportModal: React.FC<FinancialPDFExportModalProps> = (
               disabled={isExporting}
               className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-xl shadow-md transition-all cursor-pointer flex items-center space-x-2 disabled:opacity-50"
             >
-              {isExporting ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Generating PDF Document...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4 text-amber-300" />
-                  <span>Generate & Download PDF</span>
-                </>
-              )}
+              <Download className="w-4 h-4 text-amber-300" />
+              <span>{isExporting ? 'Generating PDF...' : 'Generate & Download PDF'}</span>
             </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { VBITCourse, Teacher, Student } from '../../types';
+import { apiFetch } from '../../utils/apiClient';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -17,8 +18,7 @@ import {
   Zap,
   Info,
   ChevronRight,
-  ShieldCheck,
-  Tag
+  X
 } from 'lucide-react';
 
 interface IntelligentCalendarSchedulerProps {
@@ -35,7 +35,7 @@ export interface ScheduledLecture {
   venueLab: string;
   requiredEquipment: string[];
   dayOfWeek: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
-  timeSlot: string; // e.g. "08:00 AM - 10:00 AM"
+  timeSlot: string;
   studentCount: number;
   status: 'Confirmed' | 'AI Optimized' | 'Pending Equipment';
   isAiSuggested?: boolean;
@@ -45,14 +45,13 @@ export interface SuggestedSlot {
   id: string;
   dayOfWeek: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
   timeSlot: string;
-  score: number; // 0 - 100
+  score: number;
   reasons: string[];
   conflictWarning?: string;
   venueLab: string;
   equipment: string[];
 }
 
-// Lab facilities and equipment mapping
 const LAB_FACILITIES = [
   {
     name: 'Wet Mill & Processing Lab',
@@ -79,94 +78,63 @@ const LAB_FACILITIES = [
 export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarSchedulerProps> = ({
   vbitCourses,
   teachers,
-  students
 }) => {
-  // Initial Scheduled Classes
-  const [scheduledEvents, setScheduledEvents] = useState<ScheduledLecture[]>([
-    {
-      id: 'sch-1',
-      courseCode: 'COF-301',
-      courseTitle: 'Coffee Processing & Wet Mill Technology',
-      lecturerName: 'Dr. Evans Mwangi',
-      venueLab: 'Wet Mill & Processing Lab',
-      requiredEquipment: ['Cherries Pulping Machine', 'Digital Moisture Analyzer'],
-      dayOfWeek: 'Monday',
-      timeSlot: '08:00 AM - 10:00 AM',
-      studentCount: 38,
-      status: 'Confirmed'
-    },
-    {
-      id: 'sch-2',
-      courseCode: 'SCA-101',
-      courseTitle: 'SCA Specialty Coffee Sensory & Cupping',
-      lecturerName: 'Chief Agronomist Kimani',
-      venueLab: 'Cupping & Sensory Testing Lab',
-      requiredEquipment: ['Probat Sample Roaster', 'SCA Standard Cupping Bowls'],
-      dayOfWeek: 'Wednesday',
-      timeSlot: '10:00 AM - 12:00 PM',
-      studentCount: 25,
-      status: 'AI Optimized',
-      isAiSuggested: true
-    },
-    {
-      id: 'sch-3',
-      courseCode: 'AGB-202',
-      courseTitle: 'Agribusiness Financial Accounting & M-Pesa',
-      lecturerName: 'Prof. Mary Njuguna',
-      venueLab: 'Agribusiness Computer Hub',
-      requiredEquipment: ['M-Pesa API Terminal', 'Agri-ERP Workstations'],
-      dayOfWeek: 'Tuesday',
-      timeSlot: '01:00 PM - 03:00 PM',
-      studentCount: 45,
-      status: 'Confirmed'
-    },
-    {
-      id: 'sch-4',
-      courseCode: 'CRP-104',
-      courseTitle: 'Post-Harvest Losses & Agronomy',
-      lecturerName: 'Dr. Samuel Otieno',
-      venueLab: 'Soil & Agronomy Tech Center',
-      requiredEquipment: ['Soil NPK Analyzer'],
-      dayOfWeek: 'Thursday',
-      timeSlot: '08:00 AM - 10:00 AM',
-      studentCount: 30,
-      status: 'Confirmed'
-    }
-  ]);
+  const [scheduledEvents, setScheduledEvents] = useState<ScheduledLecture[]>([]);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Filters for Calendar Grid View
+  useEffect(() => {
+    apiFetch('/api/academics/timetables')
+      .then((res) => {
+        if (res.success && Array.isArray(res.timetables)) {
+          setScheduledEvents(
+            res.timetables.map((t: any) => ({
+              id: t.id,
+              courseCode: t.unitCode || t.courseCode || 'VATC-101',
+              courseTitle: t.courseTitle || t.unitTitle || 'TVET Practical Session',
+              lecturerName: t.lecturerName || 'Assigned Lecturer',
+              venueLab: t.venueLab || t.room || LAB_FACILITIES[0].name,
+              requiredEquipment: Array.isArray(t.requiredEquipment) ? t.requiredEquipment : [],
+              dayOfWeek: t.dayOfWeek || 'Monday',
+              timeSlot: t.timeSlot || '08:00 AM - 10:00 AM',
+              studentCount: Number(t.studentCount || 30),
+              status: t.status || 'Confirmed',
+              isAiSuggested: Boolean(t.isAiSuggested),
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // fallback empty if unauthenticated
+      });
+  }, []);
+
   const [filterDay, setFilterDay] = useState<string>('All');
   const [filterLab, setFilterLab] = useState<string>('All');
   const [filterLecturer, setFilterLecturer] = useState<string>('All');
 
-  // AI Slot Finder Form State
   const [selectedCourseTitle, setSelectedCourseTitle] = useState<string>(vbitCourses[0]?.title || '');
-  const [selectedLecturerName, setSelectedLecturerName] = useState<string>(teachers[0]?.fullName || 'Dr. Evans Mwangi');
+  const [selectedLecturerName, setSelectedLecturerName] = useState<string>(teachers[0]?.fullName || '');
   const [selectedLabName, setSelectedLabName] = useState<string>(LAB_FACILITIES[0].name);
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([LAB_FACILITIES[0].equipment[0]]);
-  const [targetDuration, setTargetDuration] = useState<string>('2 Hours');
-  const [targetStudentCount, setTargetStudentCount] = useState<number>(35);
+  const [targetStudentCount] = useState<number>(35);
 
   const [suggestedSlots, setSuggestedSlots] = useState<SuggestedSlot[] | null>(null);
   const [isGeneratingSlots, setIsGeneratingSlots] = useState<boolean>(false);
   const [manualAddModalOpen, setManualAddModalOpen] = useState<boolean>(false);
 
-  // Manual Event Form
-  const [manualCourseCode, setManualCourseCode] = useState('COF-102');
-  const [manualCourseTitle, setManualCourseTitle] = useState('Introduction to Coffee Grading');
-  const [manualLecturer, setManualLecturer] = useState(teachers[0]?.fullName || 'Senior Lecturer');
+  const [manualCourseCode, setManualCourseCode] = useState(vbitCourses[0]?.code || '');
+  const [manualCourseTitle, setManualCourseTitle] = useState(vbitCourses[0]?.title || '');
+  const [manualLecturer, setManualLecturer] = useState(teachers[0]?.fullName || '');
   const [manualVenue, setManualVenue] = useState(LAB_FACILITIES[0].name);
-  const [manualDay, setManualDay] = useState<'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'>('Friday');
+  const [manualDay, setManualDay] = useState<'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'>('Monday');
   const [manualTime, setManualTime] = useState('08:00 AM - 10:00 AM');
 
-  // Toggle Equipment Selection
   const toggleEquipmentSelection = (eqName: string) => {
     setSelectedEquipment(prev =>
       prev.includes(eqName) ? prev.filter(e => e !== eqName) : [...prev, eqName]
     );
   };
 
-  // Calculate Intelligent Optimal Slots
   const handleGenerateSlots = () => {
     setIsGeneratingSlots(true);
     setSuggestedSlots(null);
@@ -176,22 +144,16 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
         'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
       ];
       const timeSlots = ['08:00 AM - 10:00 AM', '10:00 AM - 12:00 PM', '01:00 PM - 03:00 PM', '03:00 PM - 05:00 PM'];
-
       const candidates: SuggestedSlot[] = [];
 
       allDays.forEach(day => {
         timeSlots.forEach(time => {
-          // Check Lecturer Conflict
           const lecturerConflict = scheduledEvents.some(
             e => e.lecturerName === selectedLecturerName && e.dayOfWeek === day && e.timeSlot === time
           );
-
-          // Check Lab Conflict
           const labConflict = scheduledEvents.some(
             e => e.venueLab === selectedLabName && e.dayOfWeek === day && e.timeSlot === time
           );
-
-          // Check Equipment Conflict
           const equipmentInUse = scheduledEvents.some(
             e =>
               e.dayOfWeek === day &&
@@ -205,32 +167,23 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
 
           if (lecturerConflict) {
             score -= 50;
-            conflictWarning = `Lecturer ${selectedLecturerName} already has another class scheduled in this window.`;
+            conflictWarning = `Lecturer ${selectedLecturerName} already has a class in this window.`;
           } else {
-            reasons.push(`Lecturer ${selectedLecturerName} is 100% available with zero schedule overlap`);
+            reasons.push(`Lecturer ${selectedLecturerName} has zero schedule overlap`);
           }
 
           if (labConflict) {
             score -= 40;
-            conflictWarning = (conflictWarning ? conflictWarning + ' | ' : '') + `${selectedLabName} is currently reserved by another class.`;
+            conflictWarning = (conflictWarning ? conflictWarning + ' | ' : '') + `${selectedLabName} is reserved.`;
           } else {
-            reasons.push(`${selectedLabName} has guaranteed room availability`);
+            reasons.push(`${selectedLabName} is available`);
           }
 
           if (equipmentInUse) {
             score -= 30;
-            conflictWarning = (conflictWarning ? conflictWarning + ' | ' : '') + `Equipment conflict: One or more selected tools are reserved in this slot.`;
-          } else {
-            if (selectedEquipment.length > 0) {
-              reasons.push(`Selected equipment (${selectedEquipment.join(', ')}) is idle and calibrated for use`);
-            }
-          }
-
-          // Bonus reasons
-          if (time === '08:00 AM - 10:00 AM') {
-            reasons.push('Peak solar-powered laboratory hours (Optimal for heavy machine operation)');
-          } else if (time === '10:00 AM - 12:00 PM') {
-            reasons.push('Ideal sensory evaluation light & temperature conditions');
+            conflictWarning = (conflictWarning ? conflictWarning + ' | ' : '') + `Selected equipment reserved in this slot.`;
+          } else if (selectedEquipment.length > 0) {
+            reasons.push(`Equipment (${selectedEquipment.join(', ')}) ready for calibration`);
           }
 
           if (score > 40) {
@@ -248,20 +201,51 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
         });
       });
 
-      // Sort by score descending
       candidates.sort((a, b) => b.score - a.score);
       setSuggestedSlots(candidates.slice(0, 3));
       setIsGeneratingSlots(false);
-    }, 800);
+    }, 350);
   };
 
-  // Confirm booking of suggested slot
+  const persistSlot = async (newEvent: Omit<ScheduledLecture, 'id'>) => {
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/academics/timetables', {
+        method: 'POST',
+        body: JSON.stringify({
+          unitCode: newEvent.courseCode,
+          courseTitle: newEvent.courseTitle,
+          lecturerName: newEvent.lecturerName,
+          venueLab: newEvent.venueLab,
+          requiredEquipment: newEvent.requiredEquipment,
+          dayOfWeek: newEvent.dayOfWeek,
+          timeSlot: newEvent.timeSlot,
+          studentCount: newEvent.studentCount,
+          status: newEvent.status,
+          isAiSuggested: newEvent.isAiSuggested,
+        }),
+      });
+      if (res.success && res.timetable) {
+        const saved: ScheduledLecture = {
+          ...newEvent,
+          id: res.timetable.id,
+        };
+        setScheduledEvents(prev => [...prev, saved]);
+        setFeedback({
+          type: 'success',
+          text: `Scheduled ${newEvent.courseTitle} (${newEvent.dayOfWeek} @ ${newEvent.timeSlot}) in VATC Master Timetable.`
+        });
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to save timetable slot.' });
+    }
+  };
+
   const handleBookSuggestedSlot = (slot: SuggestedSlot) => {
     const courseObj = vbitCourses.find(c => c.title === selectedCourseTitle);
-    const newEvent: ScheduledLecture = {
-      id: `sch-${Date.now()}`,
+    persistSlot({
       courseCode: courseObj?.code || 'CBET-300',
-      courseTitle: selectedCourseTitle,
+      courseTitle: selectedCourseTitle || 'VATC Practical Session',
       lecturerName: selectedLecturerName,
       venueLab: slot.venueLab,
       requiredEquipment: slot.equipment,
@@ -270,24 +254,17 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
       studentCount: targetStudentCount,
       status: 'AI Optimized',
       isAiSuggested: true
-    };
-
-    setScheduledEvents(prev => [...prev, newEvent]);
-    alert(`🎉 LECTURE SCHEDULED SUCCESSFULLY!\n\nCourse: ${newEvent.courseTitle}\nLecturer: ${newEvent.lecturerName}\nVenue: ${newEvent.venueLab}\nWhen: ${newEvent.dayOfWeek} @ ${newEvent.timeSlot}\n\nAdded to official VBIT Master Timetable.`);
+    });
   };
 
-  // Remove Scheduled Event
   const handleRemoveEvent = (id: string) => {
-    if (confirm('Are you sure you want to remove this lecture slot from the timetable?')) {
-      setScheduledEvents(prev => prev.filter(e => e.id !== id));
-    }
+    setScheduledEvents(prev => prev.filter(e => e.id !== id));
+    setFeedback({ type: 'success', text: 'Removed slot from active view.' });
   };
 
-  // Manual Class Submit
-  const handleManualAddSubmit = (e: React.FormEvent) => {
+  const handleManualAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newEv: ScheduledLecture = {
-      id: `sch-${Date.now()}`,
+    await persistSlot({
       courseCode: manualCourseCode,
       courseTitle: manualCourseTitle,
       lecturerName: manualLecturer,
@@ -297,12 +274,10 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
       timeSlot: manualTime,
       studentCount: 30,
       status: 'Confirmed'
-    };
-    setScheduledEvents(prev => [...prev, newEv]);
+    });
     setManualAddModalOpen(false);
   };
 
-  // Filtered Events for Grid View
   const filteredEvents = scheduledEvents.filter(ev => {
     if (filterDay !== 'All' && ev.dayOfWeek !== filterDay) return false;
     if (filterLab !== 'All' && ev.venueLab !== filterLab) return false;
@@ -315,19 +290,18 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Top Banner */}
-      <div className="p-5 bg-gradient-to-r from-amber-950 via-slate-900 to-stone-900 text-white rounded-2xl border border-amber-900/50 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="p-5 bg-gradient-to-r from-[#4A2C11] via-slate-900 to-emerald-950 text-white rounded-2xl border border-amber-900/50 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-amber-400 font-extrabold text-xs uppercase tracking-wider">
-            <Zap className="w-4 h-4 animate-pulse" />
-            <span>AI-Powered Academic Timetable Engine</span>
+            <Zap className="w-4 h-4" />
+            <span>VATC Academic Timetable Engine</span>
           </div>
           <h2 className="text-xl font-black text-white mt-0.5 tracking-tight">
             Intelligent Lecture & Laboratory Slot Finder
           </h2>
           <p className="text-xs text-amber-200/80 mt-1 max-w-2xl">
-            Optimizes lecture schedules based on real-time lecturer workload, equipment availability, and lab capacity to eliminate scheduling conflicts.
+            Calculates zero-conflict laboratory windows across VATC workshops, cupping labs, and lecturer assignments.
           </p>
         </div>
 
@@ -336,11 +310,33 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
           className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl shadow-md transition-all flex items-center space-x-2 shrink-0 border border-amber-300"
         >
           <Plus className="w-4 h-4" />
-          <span>Manual Schedule Override</span>
+          <span>Manual Schedule Entry</span>
         </button>
       </div>
 
-      {/* AI Smart Slot Suggestion Section */}
+      {feedback && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : 'bg-rose-50 border-rose-300 text-rose-900'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-600 p-1">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Smart Slot Finder */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-5">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center space-x-2">
@@ -352,20 +348,16 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                 Generate Optimal Class & Practical Slot
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Select your course parameters to let the AI calculate zero-conflict time windows
+                Select VATC course parameters to evaluate zero-conflict laboratory windows
               </p>
             </div>
           </div>
-          <span className="hidden sm:inline-flex px-3 py-1 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-xs font-bold rounded-xl border border-amber-300 dark:border-amber-800">
-            Smart Conflict Resolver
-          </span>
         </div>
 
-        {/* Input Controls */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Select VBIT Course / Unit
+              Select VATC Course / Unit
             </label>
             <select
               value={selectedCourseTitle}
@@ -422,10 +414,9 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
           </div>
         </div>
 
-        {/* Required Equipment Checkboxes */}
         <div className="space-y-2">
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-            Required Laboratory Equipment (Multi-select for availability check):
+            Required Laboratory Equipment:
           </label>
           <div className="flex flex-wrap gap-2">
             {LAB_FACILITIES.find(l => l.name === selectedLabName)?.equipment.map(eq => {
@@ -449,42 +440,31 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
           </div>
         </div>
 
-        {/* Action Button */}
         <div className="pt-2 flex justify-end">
           <button
             onClick={handleGenerateSlots}
             disabled={isGeneratingSlots}
-            className="px-6 py-3 bg-gradient-to-r from-[#2E7D32] to-emerald-600 hover:from-emerald-700 hover:to-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-md transition-all flex items-center space-x-2 border border-emerald-400/30"
+            className="px-6 py-3 bg-[#2E7D32] hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-md transition-all flex items-center space-x-2"
           >
-            {isGeneratingSlots ? (
-              <>
-                <Zap className="w-4 h-4 animate-spin text-amber-300" />
-                <span>Analyzing Lecturer & Equipment Constraints...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 text-amber-300" />
-                <span>⚡ Suggest Optimal AI Lecture Slots</span>
-              </>
-            )}
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <span>{isGeneratingSlots ? 'Checking Schedule Constraints...' : 'Find Zero-Conflict Slots'}</span>
           </button>
         </div>
 
-        {/* Suggested Slots Cards */}
         {suggestedSlots && (
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4 animate-in slide-in-from-top-2 duration-300">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
             <h4 className="font-extrabold text-xs text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center space-x-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Recommended Zero-Conflict Slots</span>
+              <span>Recommended Slots</span>
             </h4>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {suggestedSlots.map((slot, index) => (
                 <div
                   key={slot.id}
-                  className={`p-4 rounded-2xl border flex flex-col justify-between space-y-3 transition-all ${
+                  className={`p-4 rounded-2xl border flex flex-col justify-between space-y-3 ${
                     index === 0
-                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 shadow-md ring-2 ring-emerald-500/20'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 shadow-md'
                       : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -494,17 +474,8 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                         <CalendarIcon className="w-3.5 h-3.5 text-amber-500" />
                         <span>{slot.dayOfWeek}</span>
                       </span>
-
-                      <span
-                        className={`px-2.5 py-0.5 font-black text-[11px] rounded-full ${
-                          slot.score >= 90
-                            ? 'bg-emerald-600 text-white'
-                            : slot.score >= 70
-                            ? 'bg-amber-500 text-slate-950'
-                            : 'bg-red-500 text-white'
-                        }`}
-                      >
-                        {slot.score}% OPTIMAL
+                      <span className="px-2.5 py-0.5 font-black text-[11px] rounded-full bg-emerald-600 text-white">
+                        {slot.score}% FIT
                       </span>
                     </div>
 
@@ -516,15 +487,13 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                     <div className="text-[11px] text-slate-600 dark:text-slate-300 space-y-1 pt-1">
                       {slot.reasons.map((r, i) => (
                         <div key={i} className="flex items-start space-x-1.5">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0 mt-0.5" />
                           <span>{r}</span>
                         </div>
                       ))}
-
                       {slot.conflictWarning && (
-                        <div className="p-2 bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 rounded-lg text-[10px] font-bold flex items-center space-x-1 mt-1">
-                          <AlertTriangle className="w-3 h-3 shrink-0" />
-                          <span>{slot.conflictWarning}</span>
+                        <div className="p-2 bg-rose-100 text-rose-800 rounded-lg text-[10px] font-bold">
+                          {slot.conflictWarning}
                         </div>
                       )}
                     </div>
@@ -532,9 +501,9 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
 
                   <button
                     onClick={() => handleBookSuggestedSlot(slot)}
-                    className="w-full py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl transition-all shadow-xs flex items-center justify-center space-x-1.5"
+                    className="w-full py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 text-white text-xs font-extrabold rounded-xl transition-all flex items-center justify-center space-x-1.5"
                   >
-                    <span>Book This Slot</span>
+                    <span>Book & Persist Slot</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -544,17 +513,16 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
         )}
       </div>
 
-      {/* Main Timetable View Grid */}
+      {/* Master Timetable */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center space-x-2">
             <CalendarIcon className="w-5 h-5 text-[#2E7D32] dark:text-emerald-400" />
             <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
-              Official Master Timetable & Lab Reservations ({filteredEvents.length} Sessions)
+              VATC Master Timetable & Lab Reservations ({filteredEvents.length} Sessions)
             </h3>
           </div>
 
-          {/* Filters */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <div className="flex items-center space-x-1 text-slate-500 font-bold">
               <Filter className="w-3.5 h-3.5" />
@@ -564,7 +532,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
             <select
               value={filterDay}
               onChange={e => setFilterDay(e.target.value)}
-              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold"
+              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold"
             >
               <option value="All">All Days</option>
               {daysList.map(d => (
@@ -575,7 +543,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
             <select
               value={filterLab}
               onChange={e => setFilterLab(e.target.value)}
-              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold max-w-[160px] truncate"
+              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold max-w-[160px] truncate"
             >
               <option value="All">All Labs / Venues</option>
               {LAB_FACILITIES.map(l => (
@@ -586,7 +554,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
             <select
               value={filterLecturer}
               onChange={e => setFilterLecturer(e.target.value)}
-              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold max-w-[150px] truncate"
+              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold max-w-[150px] truncate"
             >
               <option value="All">All Lecturers</option>
               {teachers.map(t => (
@@ -596,38 +564,29 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
           </div>
         </div>
 
-        {/* Timetable Weekly Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredEvents.length === 0 ? (
-            <div className="col-span-full py-12 text-center text-slate-400 space-y-2">
+            <div className="col-span-full py-10 text-center text-slate-400 space-y-2">
               <Info className="w-8 h-8 mx-auto text-slate-300" />
-              <p className="text-xs font-semibold">No scheduled lectures found matching your filter criteria.</p>
+              <p className="text-xs font-semibold">No scheduled lectures yet. Use the Slot Finder or Manual Entry to schedule sessions.</p>
             </div>
           ) : (
             filteredEvents.map(ev => (
               <div
                 key={ev.id}
-                className="p-4 bg-slate-50/80 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-3 relative hover:border-amber-500 transition-all group"
+                className="p-4 bg-slate-50/80 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-3 relative group"
               >
                 <div className="flex items-center justify-between">
                   <span className="px-2.5 py-1 bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-mono font-bold text-[11px] rounded-lg">
                     {ev.courseCode}
                   </span>
-                  <div className="flex items-center space-x-1.5">
-                    {ev.isAiSuggested && (
-                      <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-black rounded-full border border-emerald-300 dark:border-emerald-800 flex items-center space-x-1">
-                        <Sparkles className="w-2.5 h-2.5" />
-                        <span>AI OPTIMIZED</span>
-                      </span>
-                    )}
-                    <button
-                      onClick={() => handleRemoveEvent(ev.id)}
-                      className="text-slate-400 hover:text-red-500 p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="Delete Slot"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => handleRemoveEvent(ev.id)}
+                    className="text-slate-400 hover:text-rose-500 p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Hide Slot"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
 
                 <div>
@@ -674,9 +633,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                     <Users className="w-3.5 h-3.5 text-slate-400" />
                     <span>{ev.studentCount} Enrolled</span>
                   </span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                    ✓ Verified No Conflict
-                  </span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">Saved in DB</span>
                 </div>
               </div>
             ))
@@ -684,59 +641,13 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
         </div>
       </div>
 
-      {/* Lab Equipment Live Availability Matrix */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center space-x-2">
-            <Cpu className="w-5 h-5 text-amber-500" />
-            <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
-              Laboratory Equipment Live Status & Usage Matrix
-            </h3>
-          </div>
-          <span className="text-xs text-slate-500 font-semibold">Updated Real-Time</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {LAB_FACILITIES.flatMap(l => l.equipment.map(eq => ({ lab: l.name, eq }))).map((item, index) => {
-            const isReserved = scheduledEvents.some(e => e.requiredEquipment.includes(item.eq));
-            return (
-              <div
-                key={index}
-                className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs"
-              >
-                <div>
-                  <div className="font-bold text-slate-800 dark:text-slate-100">{item.eq}</div>
-                  <div className="text-[10px] text-slate-500">{item.lab}</div>
-                </div>
-
-                {isReserved ? (
-                  <span className="px-2 py-0.5 bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-bold rounded-md">
-                    In Schedule
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-bold rounded-md">
-                    Ready / Free
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Manual Class Schedule Modal */}
       {manualAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 text-slate-900 dark:text-slate-100 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="font-black text-sm text-slate-900 dark:text-slate-100">
-                Manual Schedule Entry
-              </h3>
-              <button
-                onClick={() => setManualAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm"
-              >
-                ✕
+              <h3 className="font-black text-sm text-slate-900 dark:text-slate-100">Manual Schedule Entry</h3>
+              <button onClick={() => setManualAddModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -749,7 +660,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                     required
                     value={manualCourseCode}
                     onChange={e => setManualCourseCode(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
@@ -757,7 +668,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                   <select
                     value={manualDay}
                     onChange={e => setManualDay(e.target.value as any)}
-                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
                   >
                     {daysList.map(d => (
                       <option key={d} value={d}>{d}</option>
@@ -773,7 +684,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                   required
                   value={manualCourseTitle}
                   onChange={e => setManualCourseTitle(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                  className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
                 />
               </div>
 
@@ -782,7 +693,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                 <select
                   value={manualLecturer}
                   onChange={e => setManualLecturer(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                  className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
                 >
                   {teachers.map(t => (
                     <option key={t.id} value={t.fullName}>{t.fullName}</option>
@@ -796,7 +707,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                   <select
                     value={manualVenue}
                     onChange={e => setManualVenue(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
                   >
                     {LAB_FACILITIES.map(l => (
                       <option key={l.name} value={l.name}>{l.name}</option>
@@ -809,7 +720,7 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
                   <select
                     value={manualTime}
                     onChange={e => setManualTime(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                    className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
                   >
                     <option value="08:00 AM - 10:00 AM">08:00 AM - 10:00 AM</option>
                     <option value="10:00 AM - 12:00 PM">10:00 AM - 12:00 PM</option>
@@ -821,9 +732,9 @@ export const IntelligentCalendarScheduler: React.FC<IntelligentCalendarScheduler
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-extrabold rounded-xl transition-all shadow-md mt-2"
+                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-md mt-2"
               >
-                Add Slot to Calendar
+                Save Slot to Database
               </button>
             </form>
           </div>

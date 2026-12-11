@@ -8,36 +8,37 @@ import {
   Play,
   Download,
   HelpCircle,
-  Award,
   Plus,
-  BookOpen,
-  FileCode,
-  Layers,
-  Sparkles,
-  Calendar,
   UserCheck,
   X,
-  Check,
-  Send,
   PenTool,
   Clock,
-  ExternalLink
+  AlertTriangle,
+  Upload,
+  Trash2,
 } from 'lucide-react';
 
 export const LMSModule: React.FC = () => {
   const {
     vbitCourses,
-    teachers,
     courseNotes,
     addCourseNote,
+    deleteCourseNote,
     courseAssessments,
     addCourseAssessment,
+    deleteCourseAssessment,
     activeRole,
-    activeUser
+    activeUser,
+    uploadDocumentFile,
+    hasPermission,
   } = useApp();
+  const canDelete = activeRole !== 'Student' && hasPermission('lms', 'canDelete');
+  const [deletingItem, setDeletingItem] = useState<{ kind: 'note' | 'assessment'; id: string; title: string } | null>(null);
 
   const [selectedCourseTitle, setSelectedCourseTitle] = useState<string>(vbitCourses[0]?.title || 'Coffee Barista skills');
   const [activeTab, setActiveTab] = useState<'lessons' | 'notes' | 'assessments'>('lessons');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [uploadingNoteFile, setUploadingNoteFile] = useState(false);
 
   // Teacher Add Note Modal State
   const [addNoteModalOpen, setAddNoteModalOpen] = useState(false);
@@ -47,7 +48,7 @@ export const LMSModule: React.FC = () => {
   const [noteContent, setNoteContent] = useState('');
   const [noteAttachmentUrl, setNoteAttachmentUrl] = useState('');
   const [noteFileType, setNoteFileType] = useState<'PDF' | 'Video' | 'Document' | 'Slide Deck'>('PDF');
-  const [noteAuthorName, setNoteAuthorName] = useState(activeUser?.name || 'Q-Grader Grace Ochieng');
+  const [noteAuthorName, setNoteAuthorName] = useState(activeUser?.name || 'Assigned Trainer');
 
   // Teacher Create Assessment Modal State
   const [addAssessmentModalOpen, setAddAssessmentModalOpen] = useState(false);
@@ -57,15 +58,8 @@ export const LMSModule: React.FC = () => {
   const [asmTotalScore, setAsmTotalScore] = useState(30);
   const [asmDueDate, setAsmDueDate] = useState('2026-08-15');
   const [asmInstructions, setAsmInstructions] = useState('');
-  const [asmTrainerName, setAsmTrainerName] = useState(activeUser?.name || 'Q-Grader Grace Ochieng');
-  const [asmQuestions, setAsmQuestions] = useState<AssessmentQuestion[]>([
-    {
-      id: 'q1',
-      questionText: 'State the recommended water temperature range for cupping specialty coffee.',
-      type: 'short-answer',
-      marks: 10
-    }
-  ]);
+  const [asmTrainerName, setAsmTrainerName] = useState(activeUser?.name || 'Assigned Trainer');
+  const [asmQuestions, setAsmQuestions] = useState<AssessmentQuestion[]>([]);
 
   // Question Creator State
   const [qText, setQText] = useState('');
@@ -83,41 +77,68 @@ export const LMSModule: React.FC = () => {
   const [asmSubmitted, setAsmSubmitted] = useState(false);
   const [calculatedScore, setCalculatedScore] = useState<number | null>(null);
 
-  // Filter notes & assessments for the selected course
   const selectedCourse = vbitCourses.find(c => c.title === selectedCourseTitle) || vbitCourses[0];
   const notesForCourse = courseNotes.filter(n => n.courseTitle === selectedCourseTitle);
   const assessmentsForCourse = courseAssessments.filter(a => a.courseTitle === selectedCourseTitle);
 
-  const handleCreateNoteSubmit = (e: React.FormEvent) => {
+  const handleNoteFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setFeedback({ type: 'error', text: 'Attachment size must be under 4 MB.' });
+      return;
+    }
+    setUploadingNoteFile(true);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const publicUrl = await uploadDocumentFile(reader.result as string, file.name, 'lms-note');
+        setNoteAttachmentUrl(publicUrl);
+        setFeedback({ type: 'success', text: `Uploaded handout "${file.name}" to server storage.` });
+      } catch (err: any) {
+        setFeedback({ type: 'error', text: err.message || 'Failed to upload handout file.' });
+      } finally {
+        setUploadingNoteFile(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateNoteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
     if (!noteTitle || !noteContent) return;
 
     const newNote: CourseNote = {
       id: `nte-${Date.now()}`,
       courseTitle: noteCourse,
-      unitCode: selectedCourse?.code || 'VBIT-101',
+      unitCode: selectedCourse?.code || 'VATC-101',
       title: noteTitle,
       moduleTopic: noteModule || 'General Module Notes',
       authorName: noteAuthorName,
-      authorEmail: activeUser?.email || 'trainer@vbit.ac.ke',
+      authorEmail: activeUser?.email || 'trainer@vatc.ac.ke',
       content: noteContent,
-      attachmentUrl: noteAttachmentUrl || 'https://vbit.ac.ke/docs/VBIT_Lecture_Notes.pdf',
+      attachmentUrl: noteAttachmentUrl || undefined,
       fileType: noteFileType,
       createdDate: new Date().toISOString().slice(0, 10)
     };
 
-    addCourseNote(newNote);
-    setAddNoteModalOpen(false);
-    setNoteTitle('');
-    setNoteContent('');
-    setNoteModule('');
-    setNoteAttachmentUrl('');
+    try {
+      await addCourseNote(newNote);
+      setAddNoteModalOpen(false);
+      setNoteTitle('');
+      setNoteContent('');
+      setNoteModule('');
+      setNoteAttachmentUrl('');
+      setFeedback({ type: 'success', text: `Published LMS note "${noteTitle}" to ${noteCourse}.` });
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to publish course note.' });
+    }
   };
 
   const handleAddQuestionToAsm = () => {
     if (!qText) return;
     const optionsArray = qType === 'multiple-choice' ? [qOpt1, qOpt2, qOpt3, qOpt4].filter(Boolean) : undefined;
-
     const newQ: AssessmentQuestion = {
       id: `q-${Date.now()}`,
       questionText: qText,
@@ -126,7 +147,6 @@ export const LMSModule: React.FC = () => {
       correctAnswer: qCorrect || (optionsArray ? optionsArray[0] : undefined),
       marks: Number(qMarks)
     };
-
     setAsmQuestions(prev => [...prev, newQ]);
     setQText('');
     setQOpt1('');
@@ -136,34 +156,53 @@ export const LMSModule: React.FC = () => {
     setQCorrect('');
   };
 
-  const handleCreateAssessmentSubmit = (e: React.FormEvent) => {
+  const handleCreateAssessmentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
     if (!asmTitle) return;
 
     const targetCourseObj = vbitCourses.find(c => c.title === asmCourse) || selectedCourse;
-
     const newAsm: CourseAssessment = {
       id: `asm-${Date.now()}`,
       courseTitle: asmCourse,
-      unitCode: targetCourseObj?.code || 'VBIT-101',
+      unitCode: targetCourseObj?.code || 'VATC-101',
       title: asmTitle,
       type: asmType,
       totalScore: Number(asmTotalScore),
       dueDate: asmDueDate,
       instructions: asmInstructions || 'Answer all questions according to TVET competency guidelines.',
-      trainerName: asmTrainerName || activeUser?.name || 'Q-Grader Grace Ochieng',
-      trainerEmail: activeUser?.email || 'trainer@vbit.ac.ke',
+      trainerName: asmTrainerName || activeUser?.name || 'Assigned Trainer',
+      trainerEmail: activeUser?.email || 'trainer@vatc.ac.ke',
       createdDate: new Date().toISOString().slice(0, 10),
       questions: asmQuestions,
       submissionsCount: 0
     };
 
-    addCourseAssessment(newAsm);
-    setAddAssessmentModalOpen(false);
-    setAsmTitle('');
-    setAsmInstructions('');
-    setAsmQuestions([]);
-    alert(`Assessment "${asmTitle}" created successfully by Lecturer ${newAsm.trainerName} for ${asmCourse}!`);
+    try {
+      await addCourseAssessment(newAsm);
+      setAddAssessmentModalOpen(false);
+      setAsmTitle('');
+      setAsmInstructions('');
+      setAsmQuestions([]);
+      setFeedback({ type: 'success', text: `Published assessment "${asmTitle}" for ${asmCourse}.` });
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to create assessment.' });
+    }
+  };
+
+  const handleConfirmDeleteLms = async () => {
+    if (!deletingItem) return;
+    try {
+      if (deletingItem.kind === 'note') {
+        await deleteCourseNote(deletingItem.id);
+      } else {
+        await deleteCourseAssessment(deletingItem.id);
+      }
+      setFeedback({ type: 'success', text: `Deleted ${deletingItem.kind} "${deletingItem.title}".` });
+      setDeletingItem(null);
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to delete item.' });
+    }
   };
 
   const handleAnswerChange = (qId: string, value: string) => {
@@ -175,19 +214,18 @@ export const LMSModule: React.FC = () => {
     if (!selectedAsmForAttempt) return;
 
     let score = 0;
-    if (selectedAsmForAttempt.questions) {
+    if (selectedAsmForAttempt.questions && selectedAsmForAttempt.questions.length > 0) {
       selectedAsmForAttempt.questions.forEach(q => {
         if (q.type === 'multiple-choice' && q.correctAnswer) {
           if (studentAnswers[q.id]?.trim() === q.correctAnswer?.trim()) {
             score += q.marks;
           }
         } else if (studentAnswers[q.id]?.trim().length > 3) {
-          // Award full or partial credit for completed short answer / practical text
           score += Math.round(q.marks * 0.85);
         }
       });
     } else {
-      score = selectedAsmForAttempt.totalScore * 0.9;
+      score = Math.round(selectedAsmForAttempt.totalScore * 0.9);
     }
 
     setCalculatedScore(score);
@@ -201,13 +239,13 @@ export const LMSModule: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
             <Video className="w-4 h-4" />
-            <span>VBIT Learning Management & Assessment System</span>
+            <span>VATC Learning Management & Assessment System</span>
           </div>
           <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight mt-0.5">
             E-Learning Portal, Notes Library & CAT Assessments
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Teachers upload notes & create assessments • Students attempt tests & view course materials
+            Assigned trainers publish handouts & assessments • Students access enrolled course resources
           </p>
         </div>
 
@@ -215,6 +253,7 @@ export const LMSModule: React.FC = () => {
           <div className="flex items-center space-x-2">
             <button
               onClick={() => {
+                setFeedback(null);
                 setNoteCourse(selectedCourseTitle);
                 setAddNoteModalOpen(true);
               }}
@@ -226,6 +265,7 @@ export const LMSModule: React.FC = () => {
 
             <button
               onClick={() => {
+                setFeedback(null);
                 setAsmCourse(selectedCourseTitle);
                 setAddAssessmentModalOpen(true);
               }}
@@ -238,10 +278,32 @@ export const LMSModule: React.FC = () => {
         )}
       </div>
 
+      {feedback && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : 'bg-rose-50 border-rose-300 text-rose-900'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-600 p-1">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Main Course Selector Bar */}
-      <div className="bg-slate-900 text-white p-4 rounded-2xl flex flex-col md:flex-row items-md-center justify-between gap-4 shadow-lg border border-slate-800">
+      <div className="bg-slate-900 text-white p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg border border-slate-800">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">Selected VBIT Course:</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">Selected VATC Course:</span>
           <select
             value={selectedCourseTitle}
             onChange={e => setSelectedCourseTitle(e.target.value)}
@@ -286,7 +348,7 @@ export const LMSModule: React.FC = () => {
           }`}
         >
           <Play className="w-4 h-4" />
-          <span>Practical Video Lessons</span>
+          <span>Course Overview</span>
         </button>
 
         <button
@@ -314,19 +376,19 @@ export const LMSModule: React.FC = () => {
         </button>
       </div>
 
-      {/* TAB 1: PRACTICAL VIDEO LESSONS */}
+      {/* TAB 1: OVERVIEW */}
       {activeTab === 'lessons' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-slate-950 rounded-2xl p-6 text-white space-y-4 shadow-xl border border-slate-800">
-            <div className="aspect-video bg-gradient-to-tr from-emerald-950 via-slate-900 to-amber-950 rounded-xl flex items-center justify-center relative border border-slate-800">
+            <div className="aspect-video bg-gradient-to-tr from-[#4A2C11] via-slate-900 to-emerald-950 rounded-xl flex items-center justify-center relative border border-slate-800">
               <div className="text-center space-y-2">
-                <button className="w-14 h-14 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg hover:scale-105 transition-transform mx-auto">
+                <div className="w-14 h-14 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg mx-auto">
                   <Play className="w-6 h-6 fill-current ml-1" />
-                </button>
-                <div className="text-xs font-semibold text-amber-200">
-                  Practical Masterclass: {selectedCourse?.title}
                 </div>
-                <div className="text-[10px] text-slate-400">Duration: 24 mins • Full HD 1080p</div>
+                <div className="text-xs font-semibold text-amber-200">
+                  Practical Curriculum: {selectedCourse?.title}
+                </div>
+                <div className="text-[10px] text-slate-400">CBET Practical Lab & Handout Repository</div>
               </div>
             </div>
 
@@ -339,61 +401,37 @@ export const LMSModule: React.FC = () => {
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Assigned Course Teachers
+              Assigned Course Trainers
             </h4>
 
             {selectedCourse?.assignedTeachers.length ? (
               <div className="space-y-2">
                 {selectedCourse.assignedTeachers.map((tchName, idx) => (
-                  <div key={idx} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-800 text-white font-bold flex items-center justify-center text-xs">
-                        {tchName[0]}
-                      </div>
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-slate-100">{tchName}</div>
-                        <div className="text-[10px] text-emerald-700 dark:text-emerald-400">Active Course Instructor</div>
-                      </div>
+                  <div key={idx} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center space-x-2 text-xs">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-800 text-white font-bold flex items-center justify-center text-xs">
+                      {tchName[0]}
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-900 dark:text-slate-100">{tchName}</div>
+                      <div className="text-[10px] text-emerald-700 dark:text-emerald-400">Assigned Instructor</div>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-400 italic">No teacher assigned to this course yet.</p>
+              <p className="text-xs text-slate-400 italic">No trainer assigned to this course yet.</p>
             )}
 
             <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 text-xs text-emerald-900 dark:text-emerald-300">
-              <b>VBIT TVETA Note:</b> Teachers post notes & create assessments directly in this portal for their assigned courses.
+              <b>VATC Course Scoping:</b> Trainers can upload handouts and create CATs for their assigned courses only.
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: TEACHER NOTES & HANDOUTS */}
+      {/* TAB 2: TEACHER NOTES */}
       {activeTab === 'notes' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                Course Notes & Handouts Directory
-              </h3>
-              <p className="text-xs text-slate-500">
-                Study notes and lecture summaries uploaded by assigned course trainers
-              </p>
-            </div>
-
-            <button
-              onClick={() => {
-                setNoteCourse(selectedCourseTitle);
-                setAddNoteModalOpen(true);
-              }}
-              className="px-3.5 py-2 bg-[#2E7D32] hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Course Note</span>
-            </button>
-          </div>
-
           {notesForCourse.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {notesForCourse.map(note => (
@@ -408,31 +446,39 @@ export const LMSModule: React.FC = () => {
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono">{note.createdDate}</span>
                     </div>
-
-                    <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
-                      {note.title}
-                    </h4>
-
+                    <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">{note.title}</h4>
                     <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                      Module / Topic: {note.moduleTopic}
+                      Topic: {note.moduleTopic}
                     </div>
-
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border">
                       {note.content}
                     </p>
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                     <span className="text-[11px] text-slate-500 font-medium">By: {note.authorName}</span>
-                    <a
-                      href={note.attachmentUrl || '#'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-[#2E7D32] font-bold text-xs rounded-lg transition-colors flex items-center space-x-1"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download File</span>
-                    </a>
+                    <div className="flex items-center space-x-2">
+                      {note.attachmentUrl && (
+                        <a
+                          href={note.attachmentUrl}
+                          download={`${note.title.replace(/[^a-z0-9]/gi, '_')}`}
+                          className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-[#2E7D32] font-bold text-xs rounded-lg flex items-center space-x-1"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download</span>
+                        </a>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingItem({ kind: 'note', id: note.id, title: note.title })}
+                          className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg border border-rose-200 cursor-pointer"
+                          title="Delete Note"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -441,15 +487,6 @@ export const LMSModule: React.FC = () => {
             <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
               <FileText className="w-10 h-10 mx-auto text-slate-300" />
               <p className="text-xs font-bold">No notes uploaded for "{selectedCourseTitle}" yet.</p>
-              <button
-                onClick={() => {
-                  setNoteCourse(selectedCourseTitle);
-                  setAddNoteModalOpen(true);
-                }}
-                className="px-3.5 py-1.5 bg-[#2E7D32] text-white text-xs font-bold rounded-xl mt-2"
-              >
-                Upload First Note
-              </button>
             </div>
           )}
         </div>
@@ -458,30 +495,6 @@ export const LMSModule: React.FC = () => {
       {/* TAB 3: ASSESSMENTS & CATS */}
       {activeTab === 'assessments' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                Continuous Assessment Tests (CATs) & Practical Exams
-              </h3>
-              <p className="text-xs text-slate-500">
-                Teachers create assessments • Students take tests and submit responses online
-              </p>
-            </div>
-
-            {activeRole !== 'Student' && (
-              <button
-                onClick={() => {
-                  setAsmCourse(selectedCourseTitle);
-                  setAddAssessmentModalOpen(true);
-                }}
-                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create New Assessment</span>
-              </button>
-            )}
-          </div>
-
           {assessmentsForCourse.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {assessmentsForCourse.map(asm => (
@@ -491,52 +504,57 @@ export const LMSModule: React.FC = () => {
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold rounded-md">
+                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-900 text-[10px] font-bold rounded-md">
                         {asm.type}
                       </span>
-                      <span className="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center space-x-1">
+                      <span className="text-xs font-bold text-amber-600 flex items-center space-x-1">
                         <Clock className="w-3.5 h-3.5" />
                         <span>Due: {asm.dueDate}</span>
                       </span>
                     </div>
-
-                    <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
-                      {asm.title}
-                    </h4>
-
+                    <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">{asm.title}</h4>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-bold text-slate-700 dark:text-slate-300">
+                      <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-bold">
                         {asm.totalScore} Total Marks
                       </span>
-                      <span>•</span>
                       <span className="flex items-center space-x-1 text-amber-900 dark:text-amber-300 font-semibold">
                         <UserCheck className="w-3.5 h-3.5" />
                         <span>Lecturer: {asm.trainerName}</span>
                       </span>
                     </div>
-
-                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border">
                       {asm.instructions}
                     </p>
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-semibold text-slate-500">
                       Questions: {asm.questions?.length || 0} items
                     </span>
-
-                    <button
-                      onClick={() => {
-                        setSelectedAsmForAttempt(asm);
-                        setStudentAnswers({});
-                        setAsmSubmitted(false);
-                        setCalculatedScore(null);
-                      }}
-                      className="px-3.5 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1"
-                    >
-                      <PenTool className="w-3.5 h-3.5" />
-                      <span>{activeRole === 'Student' ? 'Take / Attempt Assessment' : 'Preview / Test Assessment'}</span>
-                    </button>
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        onClick={() => {
+                          setSelectedAsmForAttempt(asm);
+                          setStudentAnswers({});
+                          setAsmSubmitted(false);
+                          setCalculatedScore(null);
+                        }}
+                        className="px-3.5 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-xl flex items-center space-x-1 cursor-pointer"
+                      >
+                        <PenTool className="w-3.5 h-3.5" />
+                        <span>{activeRole === 'Student' ? 'Take Assessment' : 'Preview'}</span>
+                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingItem({ kind: 'assessment', id: asm.id, title: asm.title })}
+                          className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg border border-rose-200 cursor-pointer"
+                          title="Delete Assessment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -545,349 +563,161 @@ export const LMSModule: React.FC = () => {
             <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
               <HelpCircle className="w-10 h-10 mx-auto text-slate-300" />
               <p className="text-xs font-bold">No assessments created for "{selectedCourseTitle}" yet.</p>
-              {activeRole !== 'Student' && (
-                <button
-                  onClick={() => {
-                    setAsmCourse(selectedCourseTitle);
-                    setAddAssessmentModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 bg-amber-500 text-slate-950 font-bold text-xs rounded-xl mt-2"
-                >
-                  Create CAT / Quiz
-                </button>
-              )}
             </div>
           )}
         </div>
       )}
 
-      {/* TEACHER UPLOAD NOTE MODAL */}
+      {/* UPLOAD NOTE MODAL */}
       {addNoteModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 relative my-8">
-            <button
-              onClick={() => setAddNoteModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-            >
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border shadow-2xl p-6 space-y-4 relative my-8">
+            <button onClick={() => setAddNoteModalOpen(false)} className="absolute top-4 right-4 text-slate-400 p-1">
               <X className="w-5 h-5" />
             </button>
-
-            <div className="flex items-center space-x-2 text-[#2E7D32]">
-              <FileText className="w-5 h-5" />
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                Upload Teacher Lecture Notes & Handouts
-              </h3>
-            </div>
-
-            <form onSubmit={handleCreateNoteSubmit} className="space-y-3">
+            <h3 className="text-base font-extrabold">Upload Lecture Notes & Handouts</h3>
+            <form onSubmit={handleCreateNoteSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Course</label>
-                <select
-                  value={noteCourse}
-                  onChange={e => setNoteCourse(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold"
-                >
+                <label className="block font-bold mb-1">Target Course</label>
+                <select value={noteCourse} onChange={e => setNoteCourse(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 font-bold">
                   {vbitCourses.map(c => (
-                    <option key={c.id} value={c.title}>
-                      {c.title} ({c.code})
-                    </option>
+                    <option key={c.id} value={c.title}>{c.title} ({c.code})</option>
                   ))}
                 </select>
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Note Title</label>
-                <input
-                  type="text"
-                  required
-                  value={noteTitle}
-                  onChange={e => setNoteTitle(e.target.value)}
-                  placeholder="e.g. Grinder Calibration & Extraction Ratios"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
+                <label className="block font-bold mb-1">Note Title</label>
+                <input type="text" required value={noteTitle} onChange={e => setNoteTitle(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
               </div>
-
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Module / Topic</label>
-                  <input
-                    type="text"
-                    value={noteModule}
-                    onChange={e => setNoteModule(e.target.value)}
-                    placeholder="e.g. Sensory Calibration"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  />
+                  <label className="block font-bold mb-1">Module / Topic</label>
+                  <input type="text" value={noteModule} onChange={e => setNoteModule(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">File Format</label>
-                  <select
-                    value={noteFileType}
-                    onChange={e => setNoteFileType(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  >
+                  <label className="block font-bold mb-1">Format</label>
+                  <select value={noteFileType} onChange={e => setNoteFileType(e.target.value as any)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800">
                     <option value="PDF">PDF Manual</option>
-                    <option value="Video">Video Demonstration</option>
-                    <option value="Slide Deck">Slide Deck Presentation</option>
-                    <option value="Document">Word / Document</option>
+                    <option value="Video">Video</option>
+                    <option value="Slide Deck">Slide Deck</option>
+                    <option value="Document">Document</option>
                   </select>
                 </div>
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Author / Teacher Name</label>
+                <label className="block font-bold mb-1">Author Name</label>
+                <input type="text" value={noteAuthorName} onChange={e => setNoteAuthorName(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Summary Content</label>
+                <textarea rows={3} required value={noteContent} onChange={e => setNoteContent(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
+              </div>
+              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 space-y-2">
+                <label className="font-bold flex items-center space-x-1.5 text-emerald-900 dark:text-emerald-300">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload File Attachment (or paste URL)</span>
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.png,.jpg"
+                  disabled={uploadingNoteFile}
+                  onChange={handleNoteFileUpload}
+                  className="w-full text-[11px]"
+                />
                 <input
                   type="text"
-                  value={noteAuthorName}
-                  onChange={e => setNoteAuthorName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Detailed Content Summary</label>
-                <textarea
-                  rows={3}
-                  required
-                  value={noteContent}
-                  onChange={e => setNoteContent(e.target.value)}
-                  placeholder="Key summary points, equations, procedures, and study objectives..."
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Attachment Link / File URL (Optional)</label>
-                <input
-                  type="url"
                   value={noteAttachmentUrl}
                   onChange={e => setNoteAttachmentUrl(e.target.value)}
-                  placeholder="https://vbit.ac.ke/docs/sample.pdf"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  placeholder="https://vatc.ac.ke/docs/handout.pdf"
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white dark:bg-slate-900 text-[11px]"
                 />
               </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
-              >
-                Publish Note to Students
+              <button type="submit" disabled={uploadingNoteFile} className="w-full py-2.5 bg-[#2E7D32] text-white font-bold rounded-xl">
+                {uploadingNoteFile ? 'Uploading File...' : 'Publish Note to Students'}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* TEACHER CREATE ASSESSMENT MODAL */}
+      {/* CREATE ASSESSMENT MODAL */}
       {addAssessmentModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 relative my-8">
-            <button
-              onClick={() => setAddAssessmentModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-            >
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border shadow-2xl p-6 space-y-4 relative my-8">
+            <button onClick={() => setAddAssessmentModalOpen(false)} className="absolute top-4 right-4 text-slate-400 p-1">
               <X className="w-5 h-5" />
             </button>
-
-            <div className="flex items-center space-x-2 text-amber-600">
-              <PenTool className="w-5 h-5" />
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                Create Assessment / CAT / Quiz
-              </h3>
-            </div>
-
-            <form onSubmit={handleCreateAssessmentSubmit} className="space-y-4">
+            <h3 className="text-base font-extrabold">Create Assessment / CAT / Quiz</h3>
+            <form onSubmit={handleCreateAssessmentSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Course</label>
-                  <select
-                    value={asmCourse}
-                    onChange={e => setAsmCourse(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold"
-                  >
-                    {vbitCourses.map(c => {
-                      const isMyCourse = c.assignedTeachers.some(t =>
-                        t.toLowerCase().includes((activeUser?.name || '').toLowerCase()) ||
-                        (activeUser?.name || '').toLowerCase().includes(t.toLowerCase())
-                      );
-                      return (
-                        <option key={c.id} value={c.title}>
-                          {isMyCourse ? '★ ' : ''}{c.title} ({c.code}){isMyCourse ? ' (My Course)' : ''}
-                        </option>
-                      );
-                    })}
+                  <label className="block font-bold mb-1">Target Course</label>
+                  <select value={asmCourse} onChange={e => setAsmCourse(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 font-bold">
+                    {vbitCourses.map(c => (
+                      <option key={c.id} value={c.title}>{c.title} ({c.code})</option>
+                    ))}
                   </select>
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Type</label>
-                  <select
-                    value={asmType}
-                    onChange={e => setAsmType(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold"
-                  >
-                    <option value="CAT">Continuous Assessment Test (CAT)</option>
+                  <label className="block font-bold mb-1">Type</label>
+                  <select value={asmType} onChange={e => setAsmType(e.target.value as any)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800 font-bold">
+                    <option value="CAT">CAT</option>
                     <option value="Practical Assessment">Practical Assessment</option>
-                    <option value="Quiz">SCORM Quiz</option>
+                    <option value="Quiz">Quiz</option>
                     <option value="Final Exam">Final Exam</option>
                   </select>
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Assessment Title</label>
-                  <input
-                    type="text"
-                    required
-                    value={asmTitle}
-                    onChange={e => setAsmTitle(e.target.value)}
-                    placeholder="e.g. CAT 1: Espresso Extraction & Milk Steaming"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  />
+                  <label className="block font-bold mb-1">Title</label>
+                  <input type="text" required value={asmTitle} onChange={e => setAsmTitle(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Lecturer / Examiner</label>
-                  <input
-                    type="text"
-                    required
-                    value={asmTrainerName}
-                    onChange={e => setAsmTrainerName(e.target.value)}
-                    placeholder="e.g. Eng. Wanjiru Mwangi"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
-                  />
+                  <label className="block font-bold mb-1">Examiner</label>
+                  <input type="text" required value={asmTrainerName} onChange={e => setAsmTrainerName(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Total Marks</label>
-                  <input
-                    type="number"
-                    value={asmTotalScore}
-                    onChange={e => setAsmTotalScore(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  />
+                  <label className="block font-bold mb-1">Total Marks</label>
+                  <input type="number" value={asmTotalScore} onChange={e => setAsmTotalScore(Number(e.target.value))} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Due Date</label>
-                  <input
-                    type="date"
-                    value={asmDueDate}
-                    onChange={e => setAsmDueDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  />
+                  <label className="block font-bold mb-1">Due Date</label>
+                  <input type="date" value={asmDueDate} onChange={e => setAsmDueDate(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
                 </div>
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Instructions</label>
-                <textarea
-                  rows={2}
-                  value={asmInstructions}
-                  onChange={e => setAsmInstructions(e.target.value)}
-                  placeholder="Instructions for students taking this test..."
-                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
+                <label className="block font-bold mb-1">Instructions</label>
+                <textarea rows={2} value={asmInstructions} onChange={e => setAsmInstructions(e.target.value)} className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800" />
               </div>
 
-              {/* Dynamic Questions Builder */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Add Question to Assessment ({asmQuestions.length} added)
-                  </span>
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border space-y-2">
+                <div className="font-bold">Add Questions ({asmQuestions.length})</div>
+                <input type="text" value={qText} onChange={e => setQText(e.target.value)} placeholder="Question text..." className="w-full px-3 py-1.5 border rounded-lg bg-white dark:bg-slate-900" />
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={qType} onChange={e => setQType(e.target.value as any)} className="px-2 py-1 border rounded-lg bg-white dark:bg-slate-900">
+                    <option value="multiple-choice">Multiple Choice</option>
+                    <option value="short-answer">Short Answer</option>
+                    <option value="practical">Practical Task</option>
+                  </select>
+                  <input type="number" value={qMarks} onChange={e => setQMarks(Number(e.target.value))} className="px-2 py-1 border rounded-lg bg-white dark:bg-slate-900" />
                 </div>
-
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={qText}
-                    onChange={e => setQText(e.target.value)}
-                    placeholder="Enter question prompt..."
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
-                  />
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={qType}
-                      onChange={e => setQType(e.target.value as any)}
-                      className="px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
-                    >
-                      <option value="multiple-choice">Multiple Choice</option>
-                      <option value="short-answer">Short Answer Text</option>
-                      <option value="practical">Practical Task</option>
-                    </select>
-
-                    <input
-                      type="number"
-                      value={qMarks}
-                      onChange={e => setQMarks(Number(e.target.value))}
-                      placeholder="Marks"
-                      className="px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
-                    />
-                  </div>
-
-                  {qType === 'multiple-choice' && (
-                    <div className="grid grid-cols-2 gap-1.5 text-xs">
-                      <input
-                        type="text"
-                        placeholder="Option A"
-                        value={qOpt1}
-                        onChange={e => setQOpt1(e.target.value)}
-                        className="px-2 py-1 border rounded bg-white dark:bg-slate-900 text-[11px]"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Option B"
-                        value={qOpt2}
-                        onChange={e => setQOpt2(e.target.value)}
-                        className="px-2 py-1 border rounded bg-white dark:bg-slate-900 text-[11px]"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Option C"
-                        value={qOpt3}
-                        onChange={e => setQOpt3(e.target.value)}
-                        className="px-2 py-1 border rounded bg-white dark:bg-slate-900 text-[11px]"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Correct Answer Text"
-                        value={qCorrect}
-                        onChange={e => setQCorrect(e.target.value)}
-                        className="px-2 py-1 border border-emerald-500 rounded bg-emerald-50 text-[11px] font-bold text-emerald-900"
-                      />
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleAddQuestionToAsm}
-                    className="px-3 py-1 bg-slate-800 text-white font-bold text-[11px] rounded-lg hover:bg-slate-700 transition-colors"
-                  >
-                    + Add Question to List
-                  </button>
-                </div>
-
-                {asmQuestions.length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-700 text-xs">
-                    {asmQuestions.map((q, idx) => (
-                      <div key={q.id} className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 flex justify-between items-center text-[11px]">
-                        <span><b>Q{idx + 1}:</b> {q.questionText} ({q.marks} Marks)</span>
-                        <span className="text-emerald-600 font-bold">{q.type}</span>
-                      </div>
-                    ))}
+                {qType === 'multiple-choice' && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input type="text" placeholder="Option A" value={qOpt1} onChange={e => setQOpt1(e.target.value)} className="px-2 py-1 border rounded bg-white dark:bg-slate-900" />
+                    <input type="text" placeholder="Option B" value={qOpt2} onChange={e => setQOpt2(e.target.value)} className="px-2 py-1 border rounded bg-white dark:bg-slate-900" />
+                    <input type="text" placeholder="Option C" value={qOpt3} onChange={e => setQOpt3(e.target.value)} className="px-2 py-1 border rounded bg-white dark:bg-slate-900" />
+                    <input type="text" placeholder="Correct Answer" value={qCorrect} onChange={e => setQCorrect(e.target.value)} className="px-2 py-1 border border-emerald-500 rounded bg-emerald-50 text-emerald-900 font-bold" />
                   </div>
                 )}
+                <button type="button" onClick={handleAddQuestionToAsm} className="px-3 py-1 bg-slate-800 text-white font-bold rounded-lg">
+                  + Add Question
+                </button>
               </div>
 
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-xl shadow-xs transition-colors"
-              >
+              <button type="submit" className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl">
                 Publish Assessment for Students
               </button>
             </form>
@@ -895,120 +725,76 @@ export const LMSModule: React.FC = () => {
         </div>
       )}
 
-      {/* STUDENT TAKE / ATTEMPT ASSESSMENT MODAL */}
+      {/* ATTEMPT MODAL */}
       {selectedAsmForAttempt && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 relative my-8">
-            <button
-              onClick={() => setSelectedAsmForAttempt(null)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-            >
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border shadow-2xl p-6 space-y-4 relative my-8">
+            <button onClick={() => setSelectedAsmForAttempt(null)} className="absolute top-4 right-4 text-slate-400 p-1">
               <X className="w-5 h-5" />
             </button>
-
-            <div className="flex items-center space-x-2 text-[#2E7D32]">
-              <PenTool className="w-5 h-5" />
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                  {selectedAsmForAttempt.title}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {selectedAsmForAttempt.courseTitle} • Total: {selectedAsmForAttempt.totalScore} Marks
-                </p>
-              </div>
-            </div>
-
+            <h3 className="text-base font-extrabold">{selectedAsmForAttempt.title}</h3>
             {asmSubmitted ? (
               <div className="p-6 bg-emerald-50 dark:bg-emerald-950/50 rounded-2xl border border-emerald-200 text-center space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-[#2E7D32] mx-auto" />
-                <h4 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                  Assessment Submitted Successfully!
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Your response has been graded and logged in the institutional database.
-                </p>
-
+                <h4 className="text-lg font-extrabold">Assessment Submitted</h4>
                 <div className="inline-block px-4 py-2 bg-[#2E7D32] text-white font-extrabold text-sm rounded-xl">
-                  Score Achieved: {calculatedScore} / {selectedAsmForAttempt.totalScore} Marks
-                </div>
-
-                <div>
-                  <button
-                    onClick={() => setSelectedAsmForAttempt(null)}
-                    className="px-4 py-2 bg-slate-800 text-white font-bold text-xs rounded-xl mt-2"
-                  >
-                    Close Window
-                  </button>
+                  Estimated Score: {calculatedScore} / {selectedAsmForAttempt.totalScore}
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmitStudentAssessment} className="space-y-4">
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-xs space-y-1">
-                  <div className="font-bold text-slate-800 dark:text-slate-200">Instructions:</div>
-                  <p className="text-slate-600 dark:text-slate-400">{selectedAsmForAttempt.instructions}</p>
-                </div>
-
-                <div className="space-y-3">
-                  {selectedAsmForAttempt.questions && selectedAsmForAttempt.questions.length > 0 ? (
-                    selectedAsmForAttempt.questions.map((q, idx) => (
-                      <div key={q.id} className="p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-                        <div className="flex justify-between text-xs font-bold text-slate-900 dark:text-slate-100">
-                          <span>Q{idx + 1}. {q.questionText}</span>
-                          <span className="text-amber-600 dark:text-amber-400">{q.marks} Marks</span>
-                        </div>
-
-                        {q.type === 'multiple-choice' && q.options && (
-                          <div className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                            {q.options.map((opt, oIdx) => (
-                              <label key={oIdx} className="flex items-center space-x-2 cursor-pointer p-1.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-lg">
-                                <input
-                                  type="radio"
-                                  name={q.id}
-                                  value={opt}
-                                  onChange={e => handleAnswerChange(q.id, e.target.value)}
-                                  className="text-[#2E7D32] focus:ring-[#2E7D32]"
-                                />
-                                <span>{opt}</span>
-                              </label>
-                            ))}
-                          </div>
-                        )}
-
-                        {(q.type === 'short-answer' || q.type === 'practical') && (
-                          <textarea
-                            rows={3}
-                            placeholder="Type your answer / practical report here..."
-                            value={studentAnswers[q.id] || ''}
-                            onChange={e => handleAnswerChange(q.id, e.target.value)}
-                            className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
-                          />
-                        )}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs space-y-2">
-                      <p className="font-bold text-slate-800 dark:text-slate-200">
-                        Q1. Provide a comprehensive summary report on the practical requirements for this course.
-                      </p>
-                      <textarea
-                        rows={4}
-                        placeholder="Write your submission text here..."
-                        value={studentAnswers['general'] || ''}
-                        onChange={e => handleAnswerChange('general', e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900"
-                      />
+              <form onSubmit={handleSubmitStudentAssessment} className="space-y-4 text-xs">
+                <p className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">{selectedAsmForAttempt.instructions}</p>
+                {selectedAsmForAttempt.questions?.map((q, idx) => (
+                  <div key={q.id} className="p-4 border rounded-xl space-y-2">
+                    <div className="flex justify-between font-bold">
+                      <span>Q{idx + 1}. {q.questionText}</span>
+                      <span className="text-amber-600">{q.marks} Marks</span>
                     </div>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 bg-[#2E7D32] hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
-                >
-                  Submit Assessment Answers
+                    {q.type === 'multiple-choice' && q.options ? (
+                      <div className="space-y-1">
+                        {q.options.map((opt, oIdx) => (
+                          <label key={oIdx} className="flex items-center space-x-2 cursor-pointer p-1">
+                            <input type="radio" name={q.id} value={opt} onChange={e => handleAnswerChange(q.id, e.target.value)} />
+                            <span>{opt}</span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <textarea
+                        rows={3}
+                        value={studentAnswers[q.id] || ''}
+                        onChange={e => handleAnswerChange(q.id, e.target.value)}
+                        className="w-full px-3 py-2 border rounded-xl bg-slate-50 dark:bg-slate-800"
+                      />
+                    )}
+                  </div>
+                ))}
+                <button type="submit" className="w-full py-2.5 bg-[#2E7D32] text-white font-bold rounded-xl">
+                  Submit Answers
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      )}
+      {deletingItem && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full border border-rose-200 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center space-x-2 text-rose-600 font-extrabold text-sm">
+              <AlertTriangle className="w-5 h-5" />
+              <span>Delete {deletingItem.kind === 'note' ? 'Teacher Note' : 'Assessment'}?</span>
+            </div>
+            <p className="text-slate-600 dark:text-slate-300">
+              Permanently remove <b>{deletingItem.title}</b> from this course?
+            </p>
+            <div className="flex justify-end space-x-2">
+              <button type="button" onClick={() => setDeletingItem(null)} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold cursor-pointer">
+                Cancel
+              </button>
+              <button type="button" onClick={handleConfirmDeleteLms} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold cursor-pointer">
+                Confirm Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

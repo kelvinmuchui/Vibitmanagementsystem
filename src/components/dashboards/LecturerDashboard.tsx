@@ -1,35 +1,59 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { apiFetch } from '../../utils/apiClient';
 import { StatsCard } from '../common/StatsCard';
 import { QRCodeScannerModal } from '../common/QRCodeScannerModal';
 import {
   BookOpen,
-  Users,
-  FileCheck,
-  Calendar,
   Clock,
-  Video,
-  PlusCircle,
-  MessageSquare,
-  Coffee,
   CheckCircle2,
-  Sparkles,
-  Send,
   Upload,
   Camera
 } from 'lucide-react';
 import { Student } from '../../types';
 
+interface TimetableRecord {
+  id: string;
+  courseCode: string;
+  courseTitle: string;
+  lecturerName: string;
+  venueLab: string;
+  dayOfWeek: string;
+  timeSlot: string;
+  status?: string;
+}
+
 export const LecturerDashboard: React.FC = () => {
-  const { students, attendance, markAttendance, setActiveTab, addAuditLog } = useApp();
+  const {
+    students,
+    attendance,
+    vbitCourses,
+    courseNotes,
+    courseAssessments,
+    examResults,
+    activeUser,
+    markAttendance,
+    setActiveTab,
+  } = useApp();
 
-  const [activeUnit, setActiveUnit] = useState('COF-301');
-  const [selectedStudentForGrade, setSelectedStudentForGrade] = useState<string | null>(null);
-  const [gradeInput, setGradeInput] = useState('85');
-  const [gradeSuccess, setGradeSuccess] = useState(false);
+  const [activeUnit] = useState(vbitCourses[0]?.code || 'GENERAL');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [rollCallFeedback, setRollCallFeedback] = useState<string | null>(null);
+  const [timetables, setTimetables] = useState<TimetableRecord[]>([]);
 
-  const handleCameraScanSuccess = (student: Student) => {
+  useEffect(() => {
+    apiFetch('/api/academics/timetables')
+      .then((res) => {
+        if (res.success && Array.isArray(res.timetables)) {
+          setTimetables(res.timetables);
+        }
+      })
+      .catch(() => {
+        // leave empty if unauthenticated or unavailable
+      });
+  }, []);
+
+  const handleCameraScanSuccess = async (student: Student) => {
     const newRecord = {
       id: `att-${Date.now()}`,
       studentId: student.id,
@@ -40,34 +64,36 @@ export const LecturerDashboard: React.FC = () => {
       date: new Date().toISOString().slice(0, 10),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'Present' as const,
-      verifiedBy: 'Lecturer Camera Scanner' as const
+      verifiedBy: 'QR Code Scanner' as const,
     };
 
-    markAttendance(newRecord);
-    alert(`✅ CLASS ROLL CALL SUCCESSFUL!\n\nStudent: ${student.fullName}\nReg No: ${student.regNo}\nUnit: ${activeUnit}\nTime: ${newRecord.time}\n\nStatus: Marked PRESENT in class roll call.`);
+    await markAttendance(newRecord);
+    setRollCallFeedback(`Marked PRESENT: ${student.fullName} (${student.regNo}) for ${activeUnit} at ${newRecord.time}.`);
+    setTimeout(() => setRollCallFeedback(null), 5000);
   };
 
-  const [todayClasses] = useState([
-    { code: 'COF-301', name: 'Coffee Processing & Wet Mill Tech', time: '09:00 AM - 11:30 AM', venue: 'Wet Mill Processing Lab', studentsCount: 42, type: 'Practical Lab' },
-    { code: 'AGB-202', name: 'Agribusiness Financial Accounting & M-Pesa', time: '01:00 PM - 03:00 PM', venue: 'Lecture Hall B', studentsCount: 58, type: 'Theory' },
-    { code: 'SCA-101', name: 'SCA Sensory Evaluation & Cupping', time: '03:30 PM - 05:00 PM', venue: 'Cupping Laboratory 1', studentsCount: 28, type: 'Specialty Lab' }
-  ]);
+  const todayName = new Date().toLocaleDateString('en-KE', { weekday: 'long' });
+  const todayLabel = new Date().toLocaleDateString('en-KE', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const todayTimetables = timetables.filter((t) => t.dayOfWeek === todayName);
+  const displayedClasses = todayTimetables.length > 0 ? todayTimetables : timetables.slice(0, 5);
 
-  const [assignmentsToGrade, setAssignmentsToGrade] = useState([
-    { id: 'asg-1', studentName: 'Sarah Ouma', unit: 'COF-301', title: 'Fermentation pH & Brix Curve Report', status: 'Pending Grade', score: '78' },
-    { id: 'asg-2', studentName: 'John Mutua', unit: 'SCA-101', title: 'Cupping Form Evaluation & Fragrance Scores', status: 'Pending Grade', score: '88' },
-    { id: 'asg-3', studentName: 'Emily Wambui', unit: 'AGB-202', title: 'Smallholder Coffee Cooperative Cashflow', status: 'Pending Grade', score: '82' }
-  ]);
-
-  const handleGradeSubmit = (id: string) => {
-    setAssignmentsToGrade(prev => prev.filter(a => a.id !== id));
-    setGradeSuccess(true);
-    addAuditLog(`Lecturer Graded Assignment ${id}`, 'LMS Trainer Engine');
-    setTimeout(() => setGradeSuccess(false), 3000);
-  };
+  const attPresent = attendance.filter((a) => a.status === 'Present' || a.status === 'Late').length;
+  const overallAttPct = attendance.length > 0 ? `${Math.round((attPresent / attendance.length) * 100)}%` : '0%';
 
   return (
     <div className="space-y-6">
+      {rollCallFeedback && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{rollCallFeedback}</span>
+          </div>
+          <button onClick={() => setRollCallFeedback(null)} className="text-[11px] underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* LMS Lecturer Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-amber-950 to-stone-900 p-6 rounded-2xl text-white shadow-xl">
         <div className="space-y-1">
@@ -75,13 +101,13 @@ export const LecturerDashboard: React.FC = () => {
             <span className="px-2.5 py-0.5 bg-amber-500 text-white font-bold rounded-full text-[10px] uppercase tracking-wider">
               LMS Trainer Portal
             </span>
-            <span className="text-xs text-amber-200">Senior Lecturer: Dr. Evans Mwangi</span>
+            <span className="text-xs text-amber-200">{activeUser.role}: {activeUser.name}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Academic & Practicals Learning Management System
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-            Manage CBET unit notes, record biometric/QR attendance, grade Coffee Technology assignments, and conduct SCA sensory cupping lab sessions.
+            Manage CBET unit notes, record biometric/QR attendance, grade Coffee Technology assessments, and conduct SCA sensory cupping lab sessions.
           </p>
         </div>
 
@@ -90,7 +116,7 @@ export const LecturerDashboard: React.FC = () => {
             onClick={() => setIsScannerOpen(true)}
             className="flex items-center space-x-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-lg shadow-md transition-colors border border-amber-300"
           >
-            <Camera className="w-4 h-4 text-slate-950 animate-pulse" />
+            <Camera className="w-4 h-4 text-slate-950" />
             <span>Scan Class Roll Call</span>
           </button>
           <button
@@ -113,148 +139,185 @@ export const LecturerDashboard: React.FC = () => {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatsCard
-          title="Active Units Teaching"
-          value="4 Units"
+          title="Active Courses"
+          value={`${vbitCourses.length} Courses`}
           subtitle="Coffee Processing, Agribusiness, SCA"
-          trend="128 Lecture Hrs"
+          trend="CBET Catalog"
           isPositive={true}
         />
 
         <StatsCard
-          title="Assigned Students"
+          title="Enrolled Trainees"
           value={students.length.toString()}
-          subtitle="Across Diploma & Craft Certificate"
-          trend="94% Attendance"
+          subtitle="Active Database Students"
+          trend={`${overallAttPct} Attendance`}
           isPositive={true}
         />
 
         <StatsCard
-          title="Assignments Pending"
-          value={`${assignmentsToGrade.length} Papers`}
-          subtitle="Requires Evaluation & Feeback"
-          trend="Grade Deadline: Fri"
-          isPositive={false}
+          title="Published Assessments"
+          value={`${courseAssessments.length} Active`}
+          subtitle={`${examResults.length} Graded Exam Results`}
+          trend="LMS & Exams"
+          isPositive={true}
         />
 
         <StatsCard
-          title="Practical Sessions"
-          value="28 Labs Done"
-          subtitle="Coffee Wet Mill & Nursery Practicals"
-          trend="100% Safety Passed"
+          title="Published Course Notes"
+          value={`${courseNotes.length} Files`}
+          subtitle="LMS Resources & Handouts"
+          trend={`${attendance.length} Roll Calls`}
           isPositive={true}
         />
       </div>
 
       {/* Main LMS Dashboard Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Today's Timetable & Classes */}
+        {/* Scheduled Timetable Classes */}
         <div className="lg:col-span-8 space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Clock className="w-5 h-5 text-[#4A2C11] dark:text-amber-400" />
                 <h2 className="text-sm font-bold text-gray-900 dark:text-slate-100">
-                  Today's Teaching Schedule & Practicals
+                  {todayTimetables.length > 0 ? "Today's Scheduled Classes" : 'Scheduled Timetable Sessions'}
                 </h2>
               </div>
-              <span className="text-xs font-semibold text-gray-500">Wednesday, July 22</span>
+              <span className="text-xs font-semibold text-gray-500">{todayLabel}</span>
             </div>
 
             <div className="space-y-3">
-              {todayClasses.map((cls, idx) => (
-                <div key={idx} className="p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="px-2 py-0.5 bg-[#4A2C11] text-white text-[10px] font-bold rounded">
-                        {cls.code}
-                      </span>
-                      <span className="text-xs font-bold text-gray-900 dark:text-slate-100">{cls.name}</span>
-                    </div>
-                    <div className="text-xs text-gray-500 flex items-center space-x-3">
-                      <span>⏰ {cls.time}</span>
-                      <span>📍 {cls.venue}</span>
-                      <span>👥 {cls.studentsCount} Students</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-2 shrink-0">
-                    <button
-                      onClick={() => setActiveTab('attendance')}
-                      className="px-3 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-lg transition-colors"
-                    >
-                      Take Roll Call
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('lms')}
-                      className="px-3 py-1.5 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-slate-200 font-semibold text-xs rounded-lg transition-colors"
-                    >
-                      Open Unit
-                    </button>
-                  </div>
+              {displayedClasses.length === 0 ? (
+                <div className="p-6 text-center text-xs text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-gray-200 dark:border-slate-700 space-y-2">
+                  <p>No timetable sessions scheduled in the database yet.</p>
+                  <button
+                    onClick={() => setActiveTab('academic-cbet')}
+                    className="px-3 py-1.5 bg-[#4A2C11] text-white font-bold rounded-lg text-xs"
+                  >
+                    Open Timetable Scheduler
+                  </button>
                 </div>
-              ))}
+              ) : (
+                displayedClasses.map((cls) => (
+                  <div key={cls.id} className="p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2">
+                        <span className="px-2 py-0.5 bg-[#4A2C11] text-white text-[10px] font-bold rounded">
+                          {cls.courseCode}
+                        </span>
+                        <span className="text-xs font-bold text-gray-900 dark:text-slate-100">{cls.courseTitle}</span>
+                      </div>
+                      <div className="text-xs text-gray-500 flex flex-wrap items-center gap-3">
+                        <span>{cls.dayOfWeek} • {cls.timeSlot}</span>
+                        <span>Venue: {cls.venueLab}</span>
+                        <span>Trainer: {cls.lecturerName}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <button
+                        onClick={() => setActiveTab('attendance')}
+                        className="px-3 py-1.5 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold text-xs rounded-lg transition-colors"
+                      >
+                        Take Roll Call
+                      </button>
+                      <button
+                        onClick={() => setActiveTab('lms')}
+                        className="px-3 py-1.5 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-slate-200 font-semibold text-xs rounded-lg transition-colors"
+                      >
+                        Open Unit
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
-          {/* Lecturer Quick Course Notes Upload */}
+          {/* Live Uploaded Course Materials */}
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-gray-900 dark:text-slate-100">
-              Recent Course Material & Practical Handouts
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/80 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-gray-900 dark:text-slate-100">SCA Cupping Scorecard Standard</div>
-                  <div className="text-[10px] text-amber-800 dark:text-amber-300">PDF • 2.4 MB • COF-301</div>
-                </div>
-                <BookOpen className="w-5 h-5 text-[#4A2C11]" />
-              </div>
-
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/80 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-gray-900 dark:text-slate-100">Coffee Nursery Soil pH Guide</div>
-                  <div className="text-[10px] text-amber-800 dark:text-amber-300">PPTX • 5.1 MB • AGB-202</div>
-                </div>
-                <Coffee className="w-5 h-5 text-[#D4AF37]" />
-              </div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-slate-100">
+                Published Course Material & Practical Handouts
+              </h3>
+              <button
+                onClick={() => setActiveTab('lms')}
+                className="text-xs font-bold text-[#4A2C11] dark:text-amber-400 hover:underline"
+              >
+                Manage in LMS
+              </button>
             </div>
+
+            {courseNotes.length === 0 ? (
+              <div className="p-5 text-center text-xs text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-gray-200 dark:border-slate-700">
+                No course notes uploaded yet. Upload notes or practical handouts in the LMS Portal.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {courseNotes.slice(0, 4).map((note) => (
+                  <div key={note.id} className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/80 flex items-center justify-between">
+                    <div className="min-w-0 pr-2">
+                      <div className="text-xs font-bold text-gray-900 dark:text-slate-100 truncate">{note.title}</div>
+                      <div className="text-[10px] text-amber-800 dark:text-amber-300 truncate">
+                        {note.fileType} • {note.courseTitle} • {note.module}
+                      </div>
+                    </div>
+                    <BookOpen className="w-5 h-5 text-[#4A2C11] dark:text-amber-400 shrink-0" />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right: Assignments Grading Queue */}
+        {/* Right: Active LMS Assessments & Exam Portal Link */}
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500">
-                Pending Assignment Submissions
+                LMS Assessments & CATs ({courseAssessments.length})
               </h3>
-              {gradeSuccess && (
-                <span className="text-xs text-[#4A2C11] dark:text-amber-400 font-bold">Grade Saved!</span>
-              )}
+              <button
+                onClick={() => setActiveTab('examinations')}
+                className="text-xs text-[#4A2C11] dark:text-amber-400 font-bold hover:underline"
+              >
+                Enter Grades
+              </button>
             </div>
 
-            <div className="space-y-3">
-              {assignmentsToGrade.map(asg => (
-                <div key={asg.id} className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-gray-900 dark:text-slate-100">{asg.studentName}</span>
-                    <span className="px-1.5 py-0.5 bg-amber-100 text-[#4A2C11] rounded text-[10px]">{asg.unit}</span>
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-slate-400">{asg.title}</div>
+            {courseAssessments.length === 0 ? (
+              <div className="p-5 text-center text-xs text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-gray-200 dark:border-slate-700 space-y-2">
+                <p>No CATs, quizzes, or practical assessments published yet.</p>
+                <button
+                  onClick={() => setActiveTab('lms')}
+                  className="px-3 py-1.5 bg-[#4A2C11] text-white font-bold rounded-lg text-xs"
+                >
+                  Create Assessment
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {courseAssessments.slice(0, 5).map((asm) => (
+                  <div key={asm.id} className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-gray-900 dark:text-slate-100 truncate">{asm.title}</span>
+                      <span className="px-1.5 py-0.5 bg-amber-100 text-[#4A2C11] rounded text-[10px] shrink-0">{asm.type}</span>
+                    </div>
+                    <div className="text-xs text-gray-600 dark:text-slate-400 truncate">{asm.courseTitle}</div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-slate-700">
-                    <span className="text-[11px] font-bold text-gray-500">Score: {asg.score}%</span>
-                    <button
-                      onClick={() => handleGradeSubmit(asg.id)}
-                      className="px-3 py-1 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold rounded-md text-[10px] transition-colors"
-                    >
-                      Approve & Post Grade
-                    </button>
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-slate-700">
+                      <span className="text-[11px] font-bold text-gray-500">Max: {asm.totalScore} • Due {asm.dueDate}</span>
+                      <button
+                        onClick={() => setActiveTab('examinations')}
+                        className="px-3 py-1 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white font-bold rounded-md text-[10px] transition-colors"
+                      >
+                        Record Marks
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

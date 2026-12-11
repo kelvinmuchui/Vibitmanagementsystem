@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
+import { ModuleId } from '../../utils/rbacAbacMatrix';
 import {
   LayoutDashboard,
   Users,
@@ -15,87 +15,46 @@ import {
   Send,
   Sparkles,
   ShieldCheck,
-  Award,
-  Calendar,
-  CheckCircle2,
-  UserCheck,
   LogOut,
-  Lock
+  LogIn,
 } from 'lucide-react';
 
 interface NavItem {
-  id: string;
+  id: ModuleId;
   label: string;
   icon: React.FC<{ className?: string }>;
   badge?: string;
 }
 
+const ALL_NAV_ITEMS: NavItem[] = [
+  { id: 'dashboard', label: 'Dashboard Overview', icon: LayoutDashboard },
+  { id: 'students', label: 'Students & Registry', icon: Users },
+  { id: 'admissions', label: 'Admissions Engine', icon: GraduationCap },
+  { id: 'finance', label: 'Finance & M-Pesa', icon: CreditCard, badge: 'Ledger' },
+  { id: 'coffee-agri', label: 'Coffee Labs & Agri', icon: Coffee },
+  { id: 'academic-cbet', label: 'CBET Curricula', icon: BookOpen },
+  { id: 'lms', label: 'LMS Learning Hub', icon: Video },
+  { id: 'examinations', label: 'Exams & Assessment', icon: FileSpreadsheet },
+  { id: 'attendance', label: 'Attendance & QR', icon: QrCode },
+  { id: 'hr-inventory', label: 'HR & Infrastructure', icon: Building2 },
+  { id: 'crm-comm', label: 'Communication Hub', icon: Send },
+  { id: 'ai-studio', label: 'AI Insights & Gemini', icon: Sparkles, badge: 'AI' },
+  { id: 'audit-settings', label: 'System Logs & Security', icon: ShieldCheck },
+];
+
 export const Sidebar: React.FC = () => {
-  const { activeTab, setActiveTab, activeRole, setActiveRole, logoutUser } = useApp();
+  const {
+    activeTab,
+    setActiveTab,
+    activeRole,
+    activeUser,
+    hasPermission,
+    isLoggedIn,
+    setAuthModalOpen,
+    logoutUser,
+  } = useApp();
 
-  // Role-tailored navigation sets
-  const getNavItems = (): NavItem[] => {
-    switch (activeRole) {
-      case 'Super Admin':
-        return [
-          { id: 'dashboard', label: 'Admin Dashboard', icon: LayoutDashboard, badge: 'Root' },
-          { id: 'students', label: 'Students & Registry', icon: Users },
-          { id: 'admissions', label: 'Admissions Engine', icon: GraduationCap, badge: 'New' },
-          { id: 'finance', label: 'Finance & M-Pesa', icon: CreditCard, badge: 'API' },
-          { id: 'coffee-agri', label: 'Coffee Labs & Agri', icon: Coffee },
-          { id: 'academic-cbet', label: 'CBET Curricula', icon: BookOpen },
-          { id: 'examinations', label: 'Exams & Assessment', icon: FileSpreadsheet },
-          { id: 'attendance', label: 'Biometric Attendance', icon: QrCode },
-          { id: 'hr-inventory', label: 'HR & Infrastructure', icon: Building2 },
-          { id: 'crm-comm', label: 'Communication Hub', icon: Send },
-          { id: 'ai-studio', label: 'AI Insights & Gemini', icon: Sparkles, badge: 'AI' },
-          { id: 'audit-settings', label: 'System Logs & Security', icon: ShieldCheck }
-        ];
-
-      case 'Principal':
-        return [
-          { id: 'dashboard', label: 'Executive Overview', icon: LayoutDashboard, badge: 'Strategic' },
-          { id: 'finance', label: 'Financial Snapshot', icon: CreditCard, badge: 'M-Pesa' },
-          { id: 'hr-inventory', label: 'HR & Operations', icon: Building2, badge: 'Staff' },
-          { id: 'academic-cbet', label: 'Academics & CBET', icon: BookOpen, badge: 'CDACC' },
-          { id: 'students', label: 'Institutional Enrollment', icon: Users },
-          { id: 'admissions', label: 'Admissions Pipeline', icon: GraduationCap },
-          { id: 'coffee-agri', label: 'Coffee & Agri Yields', icon: Coffee },
-          { id: 'examinations', label: 'Pass Rates & Results', icon: FileSpreadsheet },
-          { id: 'crm-comm', label: 'Outreach & Board', icon: Send },
-          { id: 'audit-settings', label: 'Governance & Audit', icon: ShieldCheck }
-        ];
-
-      case 'Trainer / Lecturer':
-        return [
-          { id: 'dashboard', label: 'LMS Workspace', icon: LayoutDashboard, badge: 'LMS' },
-          { id: 'attendance', label: 'Take Roll Call', icon: QrCode, badge: 'Action' },
-          { id: 'lms', label: 'Learning Materials', icon: Video },
-          { id: 'examinations', label: 'Grade Assignments', icon: FileSpreadsheet },
-          { id: 'coffee-agri', label: 'Coffee Lab Sessions', icon: Coffee },
-          { id: 'students', label: 'Assigned Students', icon: Users }
-        ];
-
-      case 'Student':
-      default:
-        return [
-          { id: 'dashboard', label: 'Student Portal', icon: LayoutDashboard, badge: 'Level 6' },
-          { id: 'lms', label: 'My Units & Notes', icon: Video },
-          { id: 'examinations', label: 'Transcripts & CATs', icon: FileSpreadsheet },
-          { id: 'attendance', label: 'My Attendance Record', icon: UserCheck },
-          { id: 'coffee-agri', label: 'Coffee Practical Hours', icon: Coffee }
-        ];
-    }
-  };
-
-  const navItems = getNavItems();
-
-  const roleOptions: UserRole[] = [
-    'Super Admin',
-    'Principal',
-    'Trainer / Lecturer',
-    'Student'
-  ];
+  const navItems = ALL_NAV_ITEMS.filter((item) => hasPermission(item.id, 'canView'));
 
   return (
     <aside className="w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-800 flex flex-col shrink-0 select-none transition-colors">
@@ -115,30 +74,22 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Role Switcher Select */}
-        <div>
-          <label className="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider block mb-1">
-            Active Role View
-          </label>
-          <select
-            value={activeRole}
-            onChange={(e) => {
-              const newRole = e.target.value as UserRole;
-              setActiveRole(newRole);
-              setActiveTab('dashboard'); // Jump to main role dashboard when switching
-            }}
-            className="w-full text-xs font-bold bg-amber-50 dark:bg-slate-800 text-[#4A2C11] dark:text-amber-300 border border-amber-300 dark:border-slate-700 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#4A2C11] cursor-pointer"
-          >
-            {roleOptions.map(r => (
-              <option key={r} value={r}>
-                {r === 'Trainer / Lecturer' ? 'Lecturer' : r} Dashboard
-              </option>
-            ))}
-          </select>
+        <div className="px-3 py-2 rounded-lg bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700">
+          <span className="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider block">
+            Authenticated Portal
+          </span>
+          <span className="text-xs font-extrabold text-[#4A2C11] dark:text-amber-300 block truncate mt-0.5">
+            {isLoggedIn ? activeRole : 'Guest Session'}
+          </span>
+          {isLoggedIn && activeUser.role !== activeRole && (
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold block">
+              Previewing as {activeRole}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Navigation Links */}
+      {/* Permission-Filtered Navigation Links across all 23 roles */}
       <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto scrollbar-thin">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -147,7 +98,7 @@ export const Sidebar: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-amber-50 dark:bg-amber-950/60 text-[#4A2C11] dark:text-amber-400 font-bold border border-amber-200 dark:border-amber-800/80'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800/60'
@@ -178,26 +129,34 @@ export const Sidebar: React.FC = () => {
         })}
       </nav>
 
-      {/* System Status Footnote & Log Out */}
+      {/* Footer Actions */}
       <div className="p-3 border-t border-gray-100 dark:border-slate-800 space-y-2">
-        <button
-          onClick={logoutUser}
-          className="w-full flex items-center justify-center space-x-2 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 dark:text-rose-300 rounded-xl text-xs font-bold transition-colors border border-rose-200 dark:border-rose-800 shadow-2xs cursor-pointer"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Log Out Account</span>
-        </button>
+        {isLoggedIn ? (
+          <button
+            onClick={() => logoutUser()}
+            className="w-full flex items-center justify-center space-x-2 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 dark:text-rose-300 rounded-xl text-xs font-bold transition-colors border border-rose-200 dark:border-rose-800 shadow-2xs cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Log Out Account</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => setAuthModalOpen(true)}
+            className="w-full flex items-center justify-center space-x-2 px-3 py-2 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white rounded-xl text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+          >
+            <LogIn className="w-4 h-4 text-amber-300" />
+            <span>Sign In to VATC</span>
+          </button>
+        )}
 
         <div className="bg-gray-50 dark:bg-slate-800/50 rounded-lg p-2.5 text-[10px] space-y-1 border border-gray-100 dark:border-slate-800">
           <div className="flex items-center justify-between font-bold text-gray-700 dark:text-slate-300">
-            <span>M-PESA LIVE</span>
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+            <span>DARAJA M-PESA</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           </div>
-          <p className="text-gray-400 truncate">Safaricom Daraja v2 API Active</p>
+          <p className="text-gray-400 truncate">Double-Entry Ledger Connected</p>
         </div>
       </div>
     </aside>
   );
 };
-
-

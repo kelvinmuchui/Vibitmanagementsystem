@@ -33,7 +33,7 @@ export const Footer: React.FC = () => {
       <div className="flex items-center space-x-4">
         <span>v4.2.0 Enterprise</span>
         <span className="text-[#6F4E37] dark:text-amber-400 font-bold hidden sm:inline">
-          VBIT Digital Core © 2026
+          Vibit Agricultural Training College (VATC) © 2026
         </span>
       </div>
     </footer>

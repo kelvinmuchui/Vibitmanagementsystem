@@ -15,20 +15,23 @@ import {
   ShieldCheck
 } from 'lucide-react';
 
+import { apiFetch } from '../../utils/apiClient';
+
 export const FloatingQuickActions: React.FC = () => {
   const { activeRole, setActiveTab, triggerMpesaPayment, addAuditLog } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [showMpesaModal, setShowMpesaModal] = useState(false);
-  const [mpesaPhone, setMpesaPhone] = useState('0722000000');
-  const [mpesaAmount, setMpesaAmount] = useState('2500');
+  const [mpesaPhone, setMpesaPhone] = useState('');
+  const [mpesaAmount, setMpesaAmount] = useState('');
   const [mpesaStatus, setMpesaStatus] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const handleMpesaQuick = async (e: React.FormEvent) => {
     e.preventDefault();
     setMpesaStatus('Sending STK push prompt...');
-    const res = await triggerMpesaPayment(mpesaPhone, Number(mpesaAmount), 'QUICK-1', 'VBIT-QUICK');
+    const res = await triggerMpesaPayment(mpesaPhone, Number(mpesaAmount), 'QUICK-1', 'VATC-QUICK');
     if (res.success) {
-      setMpesaStatus(`M-Pesa STK Success! Receipt: ${res.receipt}`);
+      setMpesaStatus(res.message || `STK Push sent (${res.checkoutRequestId || res.receipt || 'Pending'})`);
       setTimeout(() => {
         setShowMpesaModal(false);
         setMpesaStatus(null);
@@ -38,12 +41,32 @@ export const FloatingQuickActions: React.FC = () => {
     }
   };
 
+  const handleQuickBackup = async () => {
+    const res = await apiFetch<Record<string, unknown>>('/api/operations/admin/backup');
+    if (res.ok && res.data) {
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `vatc_erp_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      addAuditLog('System Backup Triggered via Speed Dial', 'SuperAdmin');
+      setToastMsg('Database backup exported.');
+    } else {
+      setToastMsg(res.error || 'Backup export failed');
+    }
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
   const getRoleActions = () => {
     switch (activeRole) {
       case 'Super Admin':
         return [
           { label: 'Register Student', icon: UserPlus, action: () => setActiveTab('admissions') },
-          { label: 'System Backup', icon: Database, action: () => { addAuditLog('System Backup Triggered via Speed Dial', 'SuperAdmin'); alert('Database Snapshot Created Successfully!'); } },
+          { label: 'System Backup', icon: Database, action: handleQuickBackup },
           { label: 'Audit Matrix', icon: ShieldCheck, action: () => setActiveTab('audit-settings') },
           { label: 'AI Studio Hub', icon: Sparkles, action: () => setActiveTab('ai-studio') }
         ];
@@ -77,6 +100,11 @@ export const FloatingQuickActions: React.FC = () => {
   return (
     <>
       <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end space-y-2">
+        {toastMsg && (
+          <div className="px-3 py-1.5 rounded-lg bg-slate-900 text-amber-300 border border-slate-700 text-xs font-bold shadow-lg">
+            {toastMsg}
+          </div>
+        )}
         {isOpen && (
           <div className="flex flex-col items-end space-y-2 mb-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
             <div className="bg-slate-900 text-white text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-md shadow-sm border border-slate-800">
@@ -136,6 +164,7 @@ export const FloatingQuickActions: React.FC = () => {
                   type="text"
                   value={mpesaPhone}
                   onChange={e => setMpesaPhone(e.target.value)}
+                  placeholder="e.g. +2547XXXXXXXX"
                   className="w-full mt-1 px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 font-mono"
                   required
                 />
@@ -145,8 +174,10 @@ export const FloatingQuickActions: React.FC = () => {
                 <label className="text-xs font-bold text-gray-700 dark:text-slate-300">Amount (KES)</label>
                 <input
                   type="number"
+                  min={1}
                   value={mpesaAmount}
                   onChange={e => setMpesaAmount(e.target.value)}
+                  placeholder="Enter amount in KES"
                   className="w-full mt-1 px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 font-bold text-[#4A2C11] dark:text-amber-400"
                   required
                 />

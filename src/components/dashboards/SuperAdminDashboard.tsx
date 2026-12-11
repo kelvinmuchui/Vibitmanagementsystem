@@ -18,7 +18,12 @@ import {
   Clock,
   Sparkles,
   Lock,
-  ArrowUpRight
+  ArrowUpRight,
+  BookOpen,
+  Coffee,
+  FileSpreadsheet,
+  Video,
+  Package
 } from 'lucide-react';
 import {
   AreaChart,
@@ -35,6 +40,8 @@ import {
   Cell
 } from 'recharts';
 
+import { apiFetch } from '../../utils/apiClient';
+
 export const SuperAdminDashboard: React.FC = () => {
   const {
     students,
@@ -42,73 +49,95 @@ export const SuperAdminDashboard: React.FC = () => {
     feeInvoices,
     transactions,
     teachers,
+    vbitCourses,
+    staffMembers,
+    libraryBooks,
+    inventoryItems,
+    nurseryBatches,
     examResults,
     auditLogs,
+    financeOverview,
+    dbStatus,
     setActiveTab,
-    setIsCommandPaletteOpen,
     addAuditLog
   } = useApp();
 
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupSuccess, setBackupSuccess] = useState(false);
+  const [backupError, setBackupError] = useState<string | null>(null);
 
   const totalStudents = students.length;
-  const activeStudents = students.filter(s => s.status === 'Active').length;
-  const totalRevenue = transactions.reduce((acc, t) => acc + t.amount, 0);
-  const totalPendingFees = feeInvoices.reduce((acc, i) => acc + i.balance, 0);
+  const totalRevenue =
+    financeOverview?.incomeStatement.totalRevenue ??
+    transactions.filter((t) => t.status === 'Completed').reduce((acc, t) => acc + t.amount, 0);
+  const totalPendingFees =
+    financeOverview?.receivablesSummary.outstandingReceivables ??
+    feeInvoices.reduce((acc, i) => acc + i.balance, 0);
   const totalPaidFees = students.reduce((acc, s) => acc + (s.paidFees || 0), 0);
   const totalBilledFees = students.reduce((acc, s) => acc + (s.totalFees || 0), 0);
-  const collectionRate = totalBilledFees > 0 ? Math.round((totalPaidFees / totalBilledFees) * 100) : 84;
+  const collectionRate = totalBilledFees > 0 ? Math.min(100, Math.round((totalPaidFees / totalBilledFees) * 100)) : 0;
 
-  const totalStaffCount = teachers ? teachers.length : 18;
-  const staffRatio = totalStaffCount > 0 ? (totalStudents / totalStaffCount).toFixed(1) : '21.4';
+  const totalStaffCount = teachers ? teachers.length : 0;
+  const staffRatio = totalStaffCount > 0 ? (totalStudents / totalStaffCount).toFixed(1) : '0';
 
   const averageGpa = totalStudents > 0 
-    ? (students.reduce((acc, s) => acc + (s.gpa || 3.2), 0) / totalStudents).toFixed(2) 
-    : '3.45';
+    ? (students.reduce((acc, s) => acc + (s.gpa || 0), 0) / totalStudents).toFixed(2) 
+    : '0.00';
 
-  const cbetCompetentCount = examResults ? examResults.filter(e => e.cbetGrade === 'Competent (C)').length : 12;
-  const cbetTotalExams = examResults ? examResults.length : 14;
-  const cbetPassRate = cbetTotalExams > 0 ? Math.round((cbetCompetentCount / cbetTotalExams) * 100) : 89;
+  const cbetCompetentCount = examResults ? examResults.filter(e => e.cbetGrade === 'Competent (C)').length : 0;
+  const cbetTotalExams = examResults ? examResults.length : 0;
+  const cbetPassRate = cbetTotalExams > 0 ? Math.round((cbetCompetentCount / cbetTotalExams) * 100) : 0;
 
-  const handleBackupNow = () => {
+  const handleBackupNow = async () => {
     setBackupLoading(true);
-    setTimeout(() => {
+    setBackupError(null);
+    try {
+      const payload = await apiFetch<Record<string, unknown>>('/api/operations/admin/backup');
+      if (!payload) {
+        setBackupError('Failed to generate institutional backup');
+      } else {
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `vatc_erp_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        setBackupSuccess(true);
+        addAuditLog('Institutional JSON Backup Exported', 'System Admin');
+        setTimeout(() => setBackupSuccess(false), 4000);
+      }
+    } catch (err: any) {
+      setBackupError(err?.message || 'Backup export failed');
+    } finally {
       setBackupLoading(false);
-      setBackupSuccess(true);
-      addAuditLog('System Database Full Snapshot Created', 'System Engine');
-      setTimeout(() => setBackupSuccess(false), 4000);
-    }, 1200);
+    }
   };
 
-  // Charts data
-  const revenueTrendData = [
-    { month: 'Jan', revenue: 1200000, students: 1100 },
-    { month: 'Feb', revenue: 1950000, students: 1180 },
-    { month: 'Mar', revenue: 2400000, students: 1250 },
-    { month: 'Apr', revenue: 3100000, students: 1320 },
-    { month: 'May', revenue: 2800000, students: 1390 },
-    { month: 'Jun', revenue: 3600000, students: 1440 },
-    { month: 'Jul', revenue: 3850000, students: 1482 }
-  ];
+  // Live financial chart data
+  const revenueTrendData = (financeOverview?.monthlyData && financeOverview.monthlyData.length > 0)
+    ? financeOverview.monthlyData.map((m: any) => ({
+        month: m.month || m.label,
+        revenue: Number(m.revenue || m.inflows || 0),
+        expenses: Number(m.expenses || m.outflows || 0),
+      }))
+    : [{ month: 'Current', revenue: totalRevenue, expenses: financeOverview?.incomeStatement.totalExpenses || 0 }];
 
-  const departmentPerformance = [
-    { dept: 'Coffee Tech', students: 420, passRate: 94 },
-    { dept: 'Agribusiness', students: 380, passRate: 91 },
-    { dept: 'Crop Science', students: 290, passRate: 88 },
-    { dept: 'Animal Prod.', students: 240, passRate: 86 },
-    { dept: 'Agri-Engineering', students: 152, passRate: 89 }
-  ];
+  const maleCount = students.filter((s) => s.gender === 'Male').length;
+  const femaleCount = students.filter((s) => s.gender === 'Female').length;
+  const otherCount = Math.max(0, totalStudents - maleCount - femaleCount);
 
   const genderDistribution = [
-    { name: 'Male', count: 820, color: '#4A2C11' },
-    { name: 'Female', count: 652, color: '#D4AF37' },
-    { name: 'Other', count: 10, color: '#8C5A2B' }
+    { name: 'Male', count: maleCount, color: '#4A2C11' },
+    { name: 'Female', count: femaleCount, color: '#D4AF37' },
+    { name: 'Other', count: otherCount, color: '#8C5A2B' }
   ];
 
   return (
     <div className="space-y-6">
-      {/* SaaS Admin Banner */}
+      {/* Admin Console Banner */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 p-6 rounded-2xl text-white shadow-xl border border-slate-800">
         <div className="space-y-1.5">
           <div className="flex items-center space-x-2">
@@ -117,7 +146,7 @@ export const SuperAdminDashboard: React.FC = () => {
             </span>
             <span className="flex items-center space-x-1 text-xs text-slate-300">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-              <span>Cluster Uptime 99.98%</span>
+              <span>{dbStatus.connected ? dbStatus.storageType : 'Database Ready'}</span>
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -135,7 +164,7 @@ export const SuperAdminDashboard: React.FC = () => {
             className="flex items-center space-x-2 px-4 py-2 bg-[#4A2C11] hover:bg-[#5D3A1A] text-white text-xs font-bold rounded-lg shadow-sm transition-all disabled:opacity-50"
           >
             <Database className="w-4 h-4" />
-            <span>{backupLoading ? 'Creating Backup...' : backupSuccess ? 'Snapshot Ready!' : 'Backup Database'}</span>
+            <span>{backupLoading ? 'Creating Backup...' : backupSuccess ? 'Backup Downloaded!' : 'Backup Database'}</span>
           </button>
 
           <button
@@ -148,15 +177,21 @@ export const SuperAdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* System Health & Infrastructure Bar */}
+      {backupError && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">
+          {backupError}
+        </div>
+      )}
+
+      {/* System Infrastructure & Compliance Bar */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 flex items-center space-x-3 shadow-xs">
           <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 rounded-lg text-[#4A2C11] dark:text-amber-400">
             <Server className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">Cloud Server Load</div>
-            <div className="text-sm font-extrabold text-gray-900 dark:text-slate-100">18% CPU • 2.4GB RAM</div>
+            <div className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">Database Engine</div>
+            <div className="text-sm font-extrabold text-gray-900 dark:text-slate-100">{dbStatus.storageType}</div>
           </div>
         </div>
 
@@ -165,8 +200,10 @@ export const SuperAdminDashboard: React.FC = () => {
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">Data Encryption</div>
-            <div className="text-sm font-extrabold text-gray-900 dark:text-slate-100">AES-256 Act. (KDPA '19)</div>
+            <div className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">Trial Balance</div>
+            <div className="text-sm font-extrabold text-gray-900 dark:text-slate-100">
+              {financeOverview ? (financeOverview.trialBalance.isBalanced ? 'GL Balanced' : 'Out of Balance') : 'Syncing GL'}
+            </div>
           </div>
         </div>
 
@@ -175,8 +212,8 @@ export const SuperAdminDashboard: React.FC = () => {
             <Activity className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">M-Pesa API Gateway</div>
-            <div className="text-sm font-extrabold text-green-600 dark:text-green-400">100% STK Live</div>
+            <div className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">M-Pesa Gateway</div>
+            <div className="text-sm font-extrabold text-green-600 dark:text-green-400">{transactions.length} Txns Logged</div>
           </div>
         </div>
 
@@ -414,7 +451,9 @@ export const SuperAdminDashboard: React.FC = () => {
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: g.color }}></span>
                   <span className="font-semibold text-gray-700 dark:text-slate-300">{g.name}</span>
                 </div>
-                <span className="font-bold text-gray-900 dark:text-slate-100">{g.count} ({Math.round((g.count/totalStudents)*100)}%)</span>
+                <span className="font-bold text-gray-900 dark:text-slate-100">
+                  {g.count} ({totalStudents > 0 ? Math.round((g.count / totalStudents) * 100) : 0}%)
+                </span>
               </div>
             ))}
           </div>
@@ -505,6 +544,55 @@ export const SuperAdminDashboard: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      {/* Super Admin Master Data CRUD Directory */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-slate-800 pb-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-gray-900 dark:text-slate-100">
+              Super Admin Master Data CRUD Directory
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-slate-400">
+              Direct create, edit, and delete access across every live institutional collection
+            </p>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+            Full Authority Enabled
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {[
+            { label: 'Students', count: students.length, tab: 'students', icon: GraduationCap, sub: 'Create / Edit / Delete' },
+            { label: 'Lecturers & Courses', count: `${teachers.length} / ${vbitCourses.length}`, tab: 'academic-cbet', icon: BookOpen, sub: 'Trainers, Units & Courses' },
+            { label: 'Admissions', count: admissions.length, tab: 'admissions', icon: UserPlus, sub: 'Applicants & Enrolment' },
+            { label: 'HR, Library & Stock', count: `${staffMembers.length} / ${libraryBooks.length} / ${inventoryItems.length}`, tab: 'hr-inventory', icon: Package, sub: 'Staff, Books, Hostels, Items' },
+            { label: 'Finance & Assets', count: `${feeInvoices.length} Inv`, tab: 'finance', icon: CreditCard, sub: 'COA, Banks, Bills, Budgets' },
+            { label: 'Examinations', count: examResults.length, tab: 'examinations', icon: FileSpreadsheet, sub: 'CBET Marks & Transcripts' },
+            { label: 'LMS Hub', count: 'Active', tab: 'lms', icon: Video, sub: 'Notes & Assessments' },
+            { label: 'Coffee & Agri', count: `${nurseryBatches.length} Batches`, tab: 'coffee-agri', icon: Coffee, sub: 'Nursery, Farm & Cupping' },
+            { label: 'System Users', count: '23 Roles', tab: 'audit-settings', icon: Users, sub: 'Accounts, Passwords & RBAC' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => setActiveTab(item.tab)}
+                className="p-3.5 rounded-xl border border-gray-200 dark:border-slate-800 hover:border-amber-500 dark:hover:border-amber-500 bg-gray-50/60 dark:bg-slate-800/40 text-left space-y-1.5 transition-all cursor-pointer group"
+              >
+                <div className="flex items-center justify-between">
+                  <Icon className="w-4 h-4 text-[#4A2C11] dark:text-amber-400" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-gray-400 group-hover:text-amber-500" />
+                </div>
+                <div className="text-base font-black text-gray-900 dark:text-slate-100">{item.count}</div>
+                <div className="text-xs font-bold text-gray-800 dark:text-slate-200">{item.label}</div>
+                <div className="text-[10px] text-gray-500 dark:text-slate-400 truncate">{item.sub}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

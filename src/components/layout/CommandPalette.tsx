@@ -105,7 +105,7 @@ export const CommandPalette: React.FC = () => {
                   <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
                   <div>
                     <div className="text-xs font-semibold text-amber-950 dark:text-amber-200">AI Studio Assistant</div>
-                    <div className="text-[10px] text-amber-700 dark:text-amber-400">Ask Gemini 3.6 about CBET & Coffee</div>
+                    <div className="text-[10px] text-amber-700 dark:text-amber-400">Ask Gemini AI about CBET & Coffee</div>
                   </div>
                 </button>
 
@@ -204,7 +204,7 @@ export const CommandPalette: React.FC = () => {
         {/* Footer */}
         <div className="p-2.5 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400 flex items-center justify-between px-4">
           <span>Tip: Use ↑ ↓ to navigate and Enter to select</span>
-          <span>VBIT TVET Global Search</span>
+          <span>VATC TVET Global Search</span>
         </div>
       </div>
     </div>
